@@ -2,10 +2,14 @@ package com.floatingteleprompter.ui.scripts
 
 import app.cash.turbine.test
 import com.floatingteleprompter.domain.model.Script
+import com.floatingteleprompter.testing.FakeAppPermissions
 import com.floatingteleprompter.testing.FakeScriptRepository
+import com.floatingteleprompter.testing.FakeTeleprompterLauncher
 import com.floatingteleprompter.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -13,6 +17,12 @@ class ScriptListViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    private val permissions = FakeAppPermissions(overlayGranted = true)
+    private val launcher = FakeTeleprompterLauncher()
+
+    private fun createViewModel(repository: FakeScriptRepository = FakeScriptRepository()) =
+        ScriptListViewModel(repository, permissions, launcher)
 
     @Test
     fun uiState_startsLoadingThenListsScriptsMostRecentFirst() = runTest {
@@ -22,7 +32,7 @@ class ScriptListViewModelTest {
                 script(id = 2, title = "Newer", updatedAt = 2_000),
             ),
         )
-        val viewModel = ScriptListViewModel(repository)
+        val viewModel = createViewModel(repository)
 
         viewModel.uiState.test {
             assertEquals(ScriptListUiState.Loading, awaitItem())
@@ -34,7 +44,7 @@ class ScriptListViewModelTest {
     @Test
     fun uiState_updatesWhenAScriptIsCreated() = runTest {
         val repository = FakeScriptRepository()
-        val viewModel = ScriptListViewModel(repository)
+        val viewModel = createViewModel(repository)
 
         viewModel.uiState.test {
             skipItems(1) // Loading
@@ -45,6 +55,30 @@ class ScriptListViewModelTest {
             val loaded = awaitItem() as ScriptListUiState.Loaded
             assertEquals(listOf("Brand new"), loaded.scripts.map { it.title })
         }
+    }
+
+    @Test
+    fun startTeleprompter_withOverlayPermission_startsTheService() {
+        val viewModel = createViewModel()
+
+        viewModel.startTeleprompter(scriptId = 42)
+
+        assertEquals(listOf(42L), launcher.startedScriptIds)
+        assertFalse(viewModel.showOverlayPermissionDialog.value)
+    }
+
+    @Test
+    fun startTeleprompter_withoutOverlayPermission_asksForItInsteadOfStarting() {
+        permissions.overlayGranted = false
+        val viewModel = createViewModel()
+
+        viewModel.startTeleprompter(scriptId = 42)
+
+        assertTrue(launcher.startedScriptIds.isEmpty())
+        assertTrue(viewModel.showOverlayPermissionDialog.value)
+
+        viewModel.dismissOverlayPermissionDialog()
+        assertFalse(viewModel.showOverlayPermissionDialog.value)
     }
 
     @Test

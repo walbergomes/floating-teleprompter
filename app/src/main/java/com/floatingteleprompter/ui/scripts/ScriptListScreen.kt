@@ -4,18 +4,22 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floatingteleprompter.R
+import com.floatingteleprompter.permissions.openOverlayPermissionSettings
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
 
 @Composable
@@ -42,12 +47,26 @@ fun ScriptListScreen(
     viewModel: ScriptListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val showOverlayPermissionDialog by viewModel.showOverlayPermissionDialog.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
     ScriptListContent(
         uiState = uiState,
         onNewScriptClick = onNewScriptClick,
         onScriptClick = onScriptClick,
+        onStartTeleprompterClick = viewModel::startTeleprompter,
         modifier = modifier,
     )
+
+    if (showOverlayPermissionDialog) {
+        OverlayPermissionDialog(
+            onOpenSettings = {
+                viewModel.dismissOverlayPermissionDialog()
+                context.openOverlayPermissionSettings()
+            },
+            onDismiss = viewModel::dismissOverlayPermissionDialog,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,6 +75,7 @@ fun ScriptListContent(
     uiState: ScriptListUiState,
     onNewScriptClick: () -> Unit,
     onScriptClick: (scriptId: Long) -> Unit,
+    onStartTeleprompterClick: (scriptId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -85,6 +105,7 @@ fun ScriptListContent(
                     ScriptList(
                         scripts = uiState.scripts,
                         onScriptClick = onScriptClick,
+                        onStartTeleprompterClick = onStartTeleprompterClick,
                         contentPadding = innerPadding,
                     )
                 }
@@ -96,6 +117,7 @@ fun ScriptListContent(
 private fun ScriptList(
     scripts: List<ScriptListItem>,
     onScriptClick: (scriptId: Long) -> Unit,
+    onStartTeleprompterClick: (scriptId: Long) -> Unit,
     contentPadding: PaddingValues,
 ) {
     LazyColumn(
@@ -113,6 +135,7 @@ private fun ScriptList(
             ScriptCard(
                 item = script,
                 onClick = { onScriptClick(script.id) },
+                onStartClick = { onStartTeleprompterClick(script.id) },
                 modifier = Modifier.animateItem(),
             )
         }
@@ -123,35 +146,71 @@ private fun ScriptList(
 private fun ScriptCard(
     item: ScriptListItem,
     onClick: () -> Unit,
+    onStartClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = item.title.ifBlank { stringResource(R.string.script_untitled) },
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (item.preview.isNotEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
-                    text = item.preview,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    text = item.title.ifBlank { stringResource(R.string.script_untitled) },
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (item.preview.isNotEmpty()) {
+                    Text(
+                        text = item.preview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.script_updated_at, rememberFormattedDateTime(item.updatedAt)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Text(
-                text = stringResource(R.string.script_updated_at, rememberFormattedDateTime(item.updatedAt)),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            FilledTonalIconButton(
+                onClick = onStartClick,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_play),
+                    contentDescription = stringResource(R.string.scripts_start_teleprompter),
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun OverlayPermissionDialog(
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.overlay_permission_dialog_title)) },
+        text = { Text(stringResource(R.string.overlay_permission_dialog_message)) },
+        confirmButton = {
+            TextButton(onClick = onOpenSettings) {
+                Text(stringResource(R.string.action_open_settings))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 /** Localized short date and time, e.g. "27 de nov. 17:56" (the year only appears if it isn't the current one). */
@@ -196,6 +255,7 @@ private fun ScriptListEmptyPreview() {
             uiState = ScriptListUiState.Loaded(emptyList()),
             onNewScriptClick = {},
             onScriptClick = {},
+            onStartTeleprompterClick = {},
         )
     }
 }
@@ -213,6 +273,7 @@ private fun ScriptListPreview() {
             ),
             onNewScriptClick = {},
             onScriptClick = {},
+            onStartTeleprompterClick = {},
         )
     }
 }
