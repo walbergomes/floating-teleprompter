@@ -6,4 +6,6 @@
     <string name="scripts_title">Roteiros</string>
     <string name="scripts_empty_title">Nenhum roteiro ainda</string>
     <string name="scripts_empty_message">Crie seu primeiro roteiro para gravar lendo o texto numa janela flutuante sobre a câmera.</string>
+    <string name="script_untitled">Sem título</string>
+    <string name="script_updated_at">Atualizado em %1$s</string>
 </resources>
