@@ -1,5 +1,6 @@
 package com.floatingteleprompter.ui.scripts
 
+import androidx.lifecycle.SavedStateHandle
 import com.floatingteleprompter.domain.model.Script
 import com.floatingteleprompter.testing.FakeScriptRepository
 import com.floatingteleprompter.testing.MainDispatcherRule
@@ -7,6 +8,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -25,7 +27,10 @@ class ScriptEditorViewModelTest {
     )
     private val repository = FakeScriptRepository(listOf(existingScript))
 
-    private fun createViewModel(scriptId: Long?) = ScriptEditorViewModel(scriptId, repository)
+    private fun createViewModel(
+        scriptId: Long?,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    ) = ScriptEditorViewModel(scriptId, repository, savedStateHandle)
 
     // New script
 
@@ -147,6 +152,62 @@ class ScriptEditorViewModelTest {
 
         assertEquals(listOf(existingScript), repository.currentScripts)
         assertFalse(viewModel.uiState.isFinished)
+    }
+
+    // Drafts (process death)
+
+    @Test
+    fun typing_mirrorsTheDraftIntoSavedState() {
+        val savedStateHandle = SavedStateHandle()
+        val viewModel = createViewModel(scriptId = null, savedStateHandle = savedStateHandle)
+
+        viewModel.onTitleChange("Título")
+        viewModel.onContentChange("Texto")
+
+        assertEquals("Título", savedStateHandle.get<String>(ScriptEditorViewModel.KEY_DRAFT_TITLE))
+        assertEquals("Texto", savedStateHandle.get<String>(ScriptEditorViewModel.KEY_DRAFT_CONTENT))
+    }
+
+    @Test
+    fun hugeContent_isNotMirroredIntoSavedState() {
+        val savedStateHandle = SavedStateHandle()
+        val viewModel = createViewModel(scriptId = null, savedStateHandle = savedStateHandle)
+
+        viewModel.onContentChange("a".repeat(ScriptEditorViewModel.MAX_SAVED_DRAFT_LENGTH + 1))
+
+        assertNull(savedStateHandle.get<String>(ScriptEditorViewModel.KEY_DRAFT_CONTENT))
+    }
+
+    @Test
+    fun newScript_restoresDraftAfterProcessDeath() {
+        val savedStateHandle = SavedStateHandle(
+            mapOf(
+                ScriptEditorViewModel.KEY_DRAFT_TITLE to "Rascunho",
+                ScriptEditorViewModel.KEY_DRAFT_CONTENT to "Texto não salvo",
+            ),
+        )
+
+        val state = createViewModel(scriptId = null, savedStateHandle = savedStateHandle).uiState
+
+        assertEquals("Rascunho", state.title)
+        assertEquals("Texto não salvo", state.content)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun existingScript_restoresDraftButComparesAgainstTheStoredVersion() = runTest {
+        val savedStateHandle = SavedStateHandle(
+            mapOf(ScriptEditorViewModel.KEY_DRAFT_CONTENT to "Olá, pessoal! (editado)"),
+        )
+        val viewModel = createViewModel(scriptId = existingScript.id, savedStateHandle = savedStateHandle)
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState
+        assertEquals("Intro", state.title)
+        assertEquals("Olá, pessoal! (editado)", state.content)
+        assertEquals("Olá, pessoal!", state.savedContent)
+        assertTrue(state.hasUnsavedChanges)
     }
 
     @Test
