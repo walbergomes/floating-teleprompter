@@ -49,6 +49,11 @@ android {
     }
 }
 
+ksp {
+    // Validate every binding declared in Hilt modules, even ones no entry point requests yet.
+    arg("dagger.fullBindingGraphValidation", "ERROR")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
