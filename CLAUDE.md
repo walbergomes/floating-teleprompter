@@ -1,0 +1,188 @@
+# Teleprompter Android — Visão do Projeto
+
+> Documento de contexto para o Claude Code. Descreve o que o app é, as decisões de stack já tomadas e as regras que devem ser seguidas ao implementar.
+> Nome do app: provisório.
+
+---
+
+## 1. O que é
+
+Um app de **teleprompter para Android** que exibe o roteiro do usuário em uma **janela flutuante (overlay) sobre outros apps**, posicionada perto da câmera frontal.
+
+O usuário grava com o **app de câmera nativo do aparelho** (ou Instagram, TikTok, Google Meet etc.) enquanto lê o texto rolando no overlay.
+
+### Princípio central
+**O app não grava nada.** Quem grava é o app de câmera escolhido pelo usuário. Por isso:
+- a qualidade de vídeo e áudio é 100% a do app nativo;
+- o texto do overlay **não aparece no vídeo** (a câmera grava o sensor, não a tela);
+- o app **não precisa** de permissão de câmera nem de microfone na fase 1.
+
+Qualquer decisão que comprometa a qualidade da captura (gravar a tela, processar frames, interceptar áudio) está **fora de escopo**.
+
+---
+
+## 2. Fluxo do usuário
+
+1. Cria ou escolhe um roteiro no app.
+2. Ajusta tamanho da fonte, velocidade e espelhamento (opcional).
+3. Toca em **"Iniciar teleprompter"**.
+4. O app inicia um Foreground Service que mostra a janela flutuante com o texto.
+5. O usuário abre o app de câmera e grava normalmente.
+6. Controla o texto pela própria janela: play/pause, velocidade +/−, arrastar, redimensionar, fechar.
+
+---
+
+## 3. Stack definida
+
+| Área | Escolha | Observação |
+|---|---|---|
+| Linguagem | **Kotlin** | 100% Kotlin, sem Java |
+| UI | **Jetpack Compose** (Material 3) | Também dentro do overlay, via `ComposeView` |
+| Overlay | **Foreground Service + `WindowManager`** | Janela `TYPE_APPLICATION_OVERLAY` |
+| Arquitetura | **MVVM + UDF** (state/events) | `ViewModel` + `StateFlow` |
+| Assincronia | **Coroutines + Flow** | |
+| Persistência de roteiros | **Room** | |
+| Preferências | **DataStore (Preferences)** | Fonte, velocidade, posição/tamanho do overlay etc. |
+| Injeção de dependência | **Hilt** | |
+| Navegação | **Navigation Compose** | |
+| Build | Gradle Kotlin DSL + Version Catalog (`libs.versions.toml`) | |
+| minSdk | **26** | Mínimo para `TYPE_APPLICATION_OVERLAY` |
+| targetSdk / compileSdk | O mais recente exigido pela Play Store | |
+| Testes | JUnit + Turbine (Flows) + Compose UI Test | |
+
+### Por que não Flutter
+- O overlay roda num Service, fora da Activity. No Flutter isso exige uma **segunda engine** só para a janela flutuante, com comunicação por mensagens: usa mais memória e é mais frágil.
+- O iOS **não permite** overlay sobre outros apps, então o ganho de multiplataforma seria pequeno.
+- Se o iOS entrar no plano, o caminho avaliado será **Kotlin Multiplatform / Compose Multiplatform**, com um modo de câmera própria no iOS.
+
+---
+
+## 4. Arquitetura
+
+```
+app/
+└─ src/main/java/<package>/
+   ├─ ui/
+   │  ├─ scripts/        # lista e editor de roteiros
+   │  ├─ settings/       # preferências de leitura
+   │  ├─ onboarding/     # explicação + permissão de overlay
+   │  └─ theme/
+   ├─ overlay/
+   │  ├─ TeleprompterService.kt      # Foreground Service: cria/remove a janela
+   │  ├─ OverlayWindowManager.kt     # add/update/remove view no WindowManager, drag/resize
+   │  ├─ OverlayLifecycleOwner.kt    # Lifecycle/SavedState/ViewModelStore para o ComposeView
+   │  └─ OverlayContent.kt           # UI Compose do overlay (texto + controles)
+   ├─ scroll/
+   │  └─ ScrollEngine.kt             # lógica de rolagem (velocidade, pausa), testável sem UI
+   ├─ data/
+   │  ├─ db/                         # Room: entidades, DAO, database
+   │  ├─ prefs/                      # DataStore
+   │  └─ repository/
+   ├─ domain/                        # modelos e casos de uso simples
+   └─ di/                            # módulos Hilt
+```
+
+### Comunicação App ↔ Service
+- O app inicia o service com `startForegroundService` passando o **id do roteiro**.
+- O service lê o roteiro e as preferências pelos repositórios (injetados via Hilt), sem passar o texto inteiro por Intent.
+- Estado de reprodução (tocando/pausado, velocidade, posição) fica em um `StateFlow` dentro do service.
+- Ações da notificação (pausar, fechar) chegam ao service como Intents.
+
+---
+
+## 5. Regras do overlay
+
+### Janela
+- Tipo: `WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY`.
+- Flags base: `FLAG_NOT_FOCUSABLE` (a janela **não pode roubar o foco** do app de câmera) + `FLAG_LAYOUT_NO_LIMITS` quando necessário.
+- Posição padrão: **faixa no topo da tela**, perto da câmera frontal, respeitando notch e cutout (`displayCutout`).
+- Arrastável e redimensionável; posição e tamanho salvos no DataStore.
+- Fundo semitransparente configurável.
+
+### Toques (Android 12+)
+- O sistema **bloqueia toques que atravessam** overlays de outros apps.
+- Consequência: a área da janela não deixa tocar no app de baixo. A janela deve ser **compacta** e nunca cobrir a área do botão de gravar.
+
+### Foreground Service
+- Obrigatório para manter o overlay vivo.
+- Android 14+: declarar `foregroundServiceType="specialUse"` com a propriedade `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` no Manifest (justificativa: exibir teleprompter sobre o app de câmera).
+- Notificação persistente com ações **Pausar/Retomar** e **Fechar**.
+
+### Compose dentro do Service
+- O `ComposeView` precisa de `LifecycleOwner`, `SavedStateRegistryOwner` e `ViewModelStoreOwner`. Use o `OverlayLifecycleOwner` para fornecê-los via `setViewTreeLifecycleOwner` etc.
+- Remover a view do `WindowManager` e encerrar o lifecycle em `onDestroy`.
+
+### Permissões (Manifest)
+```xml
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+```
+- `SYSTEM_ALERT_WINDOW` é concedida **manualmente** pelo usuário. Verificar com `Settings.canDrawOverlays()` e levar direto à tela com `Settings.ACTION_MANAGE_OVERLAY_PERMISSION`.
+- `POST_NOTIFICATIONS` (Android 13+) pedida em runtime.
+
+---
+
+## 6. Rolagem
+
+- A rolagem deve ser **suave a 60/90/120 Hz**: avançar por tempo real (delta de frame via `withFrameNanos`), nunca por passos fixos com `delay`.
+- Velocidade em unidade independente de tela (ex.: linhas por minuto ou dp/s) para ficar igual em aparelhos diferentes.
+- `ScrollEngine` isolado da UI e com testes unitários.
+- Recursos: play/pause, velocidade +/−, voltar ao início, contagem regressiva opcional antes de começar.
+
+---
+
+## 7. Modelo de dados
+
+```kotlin
+@Entity
+data class Script(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val content: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+```
+
+Preferências (DataStore):
+- `fontSizeSp`, `scrollSpeed`, `textColor`, `backgroundOpacity`, `mirrored` (espelhar horizontal), `countdownSeconds`
+- `overlayX`, `overlayY`, `overlayWidth`, `overlayHeight`
+
+---
+
+## 8. Fases
+
+### Fase 1 — MVP
+- CRUD de roteiros (Room).
+- Onboarding com permissão de overlay e de notificações.
+- Overlay com texto rolando, play/pause, velocidade, arrastar e redimensionar.
+- Foreground Service com notificação e ações.
+- Preferências de leitura persistidas.
+
+### Fase 2
+- Espelhamento do texto (para teleprompter físico com vidro/espelho).
+- Importar roteiro (.txt, colar da área de transferência, compartilhar para o app).
+- Marcadores e pausas no texto.
+
+### Fase 3 (avaliar)
+- **Câmera interna com CameraX**, para quem quiser gravar dentro do app. Requisitos se for feita: bitrate alto, HEVC opcional, 30/60 fps, foco/exposição travados, suporte a microfone externo (USB-C/Bluetooth), áudio AAC 48 kHz.
+- Controle remoto Bluetooth (conflita com `FLAG_NOT_FOCUSABLE`; precisa de estudo).
+- Rolagem guiada pela voz (conflita com o uso do microfone pelo app de câmera; precisa de estudo).
+- iOS via Kotlin Multiplatform.
+
+---
+
+## 9. Fora de escopo
+- Gravar a tela ou capturar o vídeo/áudio de outros apps.
+- Usar `AccessibilityService` para controlar outros apps (risco de rejeição na Play Store).
+- Qualquer processamento que degrade a qualidade da captura.
+
+---
+
+## 10. Convenções
+- Código em inglês; textos da UI em **pt-BR** via `strings.xml` (preparado para i18n).
+- Sem lógica de negócio em Composables; estado vem do ViewModel/Service via `StateFlow`.
+- Toda mudança no overlay deve ser testada em: Android 8 (API 26), 12, 14 e na versão mais recente.
+- Testar com aparelhos com notch/punch-hole e em retrato e paisagem.
