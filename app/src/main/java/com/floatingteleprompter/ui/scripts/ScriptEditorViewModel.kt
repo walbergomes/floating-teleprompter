@@ -3,6 +3,7 @@ package com.floatingteleprompter.ui.scripts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floatingteleprompter.data.repository.ScriptRepository
@@ -36,14 +37,25 @@ data class ScriptEditorUiState(
  *
  * The state is Compose snapshot state instead of a StateFlow on purpose: it backs TextFields, which must
  * be updated synchronously or the IME can drop characters while typing fast.
+ *
+ * Unsaved text is mirrored into [SavedStateHandle], so the draft survives the system killing the app while
+ * the user is elsewhere (e.g. copying text from another app).
  */
 @HiltViewModel(assistedFactory = ScriptEditorViewModel.Factory::class)
 class ScriptEditorViewModel @AssistedInject constructor(
     @Assisted private val scriptId: Long?,
     private val scriptRepository: ScriptRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    var uiState by mutableStateOf(ScriptEditorUiState(isNewScript = scriptId == null, isLoading = scriptId != null))
+    var uiState by mutableStateOf(
+        ScriptEditorUiState(
+            isNewScript = scriptId == null,
+            isLoading = scriptId != null,
+            title = savedStateHandle[KEY_DRAFT_TITLE] ?: "",
+            content = savedStateHandle[KEY_DRAFT_CONTENT] ?: "",
+        ),
+    )
         private set
 
     init {
@@ -52,10 +64,12 @@ class ScriptEditorViewModel @AssistedInject constructor(
 
     fun onTitleChange(title: String) {
         uiState = uiState.copy(title = title)
+        saveDraft(KEY_DRAFT_TITLE, title)
     }
 
     fun onContentChange(content: String) {
         uiState = uiState.copy(content = content)
+        saveDraft(KEY_DRAFT_CONTENT, content)
     }
 
     fun save() {
@@ -96,8 +110,9 @@ class ScriptEditorViewModel @AssistedInject constructor(
             } else {
                 uiState.copy(
                     isLoading = false,
-                    title = script.title,
-                    content = script.content,
+                    // A restored draft wins over the stored version, which is kept to detect changes.
+                    title = savedStateHandle[KEY_DRAFT_TITLE] ?: script.title,
+                    content = savedStateHandle[KEY_DRAFT_CONTENT] ?: script.content,
                     savedTitle = script.title,
                     savedContent = script.content,
                 )
@@ -105,8 +120,24 @@ class ScriptEditorViewModel @AssistedInject constructor(
         }
     }
 
+    private fun saveDraft(key: String, value: String) {
+        // Saved state travels through a Binder transaction (~1 MB limit); a huge pasted text would crash
+        // the app when it goes to the background, so such drafts are simply not preserved.
+        if (value.length <= MAX_SAVED_DRAFT_LENGTH) {
+            savedStateHandle[key] = value
+        } else {
+            savedStateHandle.remove<String>(key)
+        }
+    }
+
     @AssistedFactory
     interface Factory {
         fun create(scriptId: Long?): ScriptEditorViewModel
+    }
+
+    companion object {
+        internal const val KEY_DRAFT_TITLE = "draft_title"
+        internal const val KEY_DRAFT_CONTENT = "draft_content"
+        internal const val MAX_SAVED_DRAFT_LENGTH = 100_000
     }
 }
