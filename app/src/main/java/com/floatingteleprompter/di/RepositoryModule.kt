@@ -1,5 +1,7 @@
 package com.floatingteleprompter.di
 
+import com.floatingteleprompter.data.repository.DataStoreReadingPreferencesRepository
+import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.RoomScriptRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
 import dagger.Binds
@@ -13,4 +15,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindScriptRepository(impl: RoomScriptRepository): ScriptRepository
+
+    @Binds
+    abstract fun bindReadingPreferencesRepository(
+        impl: DataStoreReadingPreferencesRepository,
+    ): ReadingPreferencesRepository
 }

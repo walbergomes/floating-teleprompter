@@ -1,0 +1,72 @@
+package com.floatingteleprompter.data.repository
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import com.floatingteleprompter.data.prefs.ReadingPreferencesKeys as Keys
+import com.floatingteleprompter.domain.model.ReadingPreferences
+import com.floatingteleprompter.domain.model.ReadingPreferences.Companion.BACKGROUND_OPACITY_RANGE
+import com.floatingteleprompter.domain.model.ReadingPreferences.Companion.COUNTDOWN_SECONDS_RANGE
+import com.floatingteleprompter.domain.model.ReadingPreferences.Companion.FONT_SIZE_SP_RANGE
+import com.floatingteleprompter.domain.model.ReadingPreferences.Companion.SCROLL_SPEED_DP_PER_SECOND_RANGE
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+class DataStoreReadingPreferencesRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+) : ReadingPreferencesRepository {
+
+    override val readingPreferences: Flow<ReadingPreferences> = dataStore.data
+        // A corrupted/unreadable file must not crash the app: fall back to defaults.
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it.toReadingPreferences() }
+        .distinctUntilChanged()
+
+    override suspend fun setFontSizeSp(fontSizeSp: Int) {
+        dataStore.edit { it[Keys.FONT_SIZE_SP] = fontSizeSp.coerceIn(FONT_SIZE_SP_RANGE) }
+    }
+
+    override suspend fun setScrollSpeed(dpPerSecond: Float) {
+        dataStore.edit {
+            it[Keys.SCROLL_SPEED_DP_PER_SECOND] = dpPerSecond.coerceIn(SCROLL_SPEED_DP_PER_SECOND_RANGE)
+        }
+    }
+
+    override suspend fun setTextColor(argb: Int) {
+        dataStore.edit { it[Keys.TEXT_COLOR_ARGB] = argb }
+    }
+
+    override suspend fun setBackgroundOpacity(opacity: Float) {
+        dataStore.edit { it[Keys.BACKGROUND_OPACITY] = opacity.coerceIn(BACKGROUND_OPACITY_RANGE) }
+    }
+
+    override suspend fun setMirrored(mirrored: Boolean) {
+        dataStore.edit { it[Keys.MIRRORED] = mirrored }
+    }
+
+    override suspend fun setCountdownSeconds(seconds: Int) {
+        dataStore.edit { it[Keys.COUNTDOWN_SECONDS] = seconds.coerceIn(COUNTDOWN_SECONDS_RANGE) }
+    }
+
+    // Stored values are clamped on read too, so narrowing a range in a future version stays safe.
+    private fun Preferences.toReadingPreferences(): ReadingPreferences {
+        val defaults = ReadingPreferences()
+        return ReadingPreferences(
+            fontSizeSp = (this[Keys.FONT_SIZE_SP] ?: defaults.fontSizeSp)
+                .coerceIn(FONT_SIZE_SP_RANGE),
+            scrollSpeedDpPerSecond = (this[Keys.SCROLL_SPEED_DP_PER_SECOND] ?: defaults.scrollSpeedDpPerSecond)
+                .coerceIn(SCROLL_SPEED_DP_PER_SECOND_RANGE),
+            textColorArgb = this[Keys.TEXT_COLOR_ARGB] ?: defaults.textColorArgb,
+            backgroundOpacity = (this[Keys.BACKGROUND_OPACITY] ?: defaults.backgroundOpacity)
+                .coerceIn(BACKGROUND_OPACITY_RANGE),
+            mirrored = this[Keys.MIRRORED] ?: defaults.mirrored,
+            countdownSeconds = (this[Keys.COUNTDOWN_SECONDS] ?: defaults.countdownSeconds)
+                .coerceIn(COUNTDOWN_SECONDS_RANGE),
+        )
+    }
+}
