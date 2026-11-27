@@ -8,4 +8,16 @@
     <string name="scripts_empty_message">Crie seu primeiro roteiro para gravar lendo o texto numa janela flutuante sobre a câmera.</string>
     <string name="script_untitled">Sem título</string>
     <string name="script_updated_at">Atualizado em %1$s</string>
+    <string name="scripts_new">Novo roteiro</string>
+
+    <!-- Editor de roteiro -->
+    <string name="editor_title_new">Novo roteiro</string>
+    <string name="editor_title_edit">Editar roteiro</string>
+    <string name="editor_field_title">Título</string>
+    <string name="editor_field_content">Texto do roteiro</string>
+    <string name="editor_content_placeholder">Digite ou cole aqui o texto que você vai ler durante a gravação.</string>
+
+    <!-- Ações comuns -->
+    <string name="action_back">Voltar</string>
+    <string name="action_save">Salvar</string>
 </resources>
