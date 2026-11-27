@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,7 +33,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,6 +44,7 @@ import com.floatingteleprompter.R
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.scroll.ScrollPhase
 import com.floatingteleprompter.scroll.ScrollState
+import kotlin.math.roundToInt
 
 data class OverlayUiState(
     val scriptTitle: String,
@@ -56,12 +62,15 @@ fun OverlayContent(
     onMaxOffsetChange: (maxOffsetDp: Float) -> Unit,
     onTogglePlayPause: () -> Unit,
     onRestart: () -> Unit,
+    onSpeedDown: () -> Unit,
+    onSpeedUp: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Derived values recompose only when they change, not on every scrolled frame.
     val needsFrames by remember(scrollState) { derivedStateOf { scrollState.value.needsFrames } }
     val countdown by remember(scrollState) { derivedStateOf { scrollState.value.countdownSecondsLeft } }
+    val speed by remember(scrollState) { derivedStateOf { scrollState.value.speedDpPerSecond.roundToInt() } }
     val isRunning by remember(scrollState) {
         derivedStateOf { scrollState.value.phase.let { it == ScrollPhase.Playing || it == ScrollPhase.CountingDown } }
     }
@@ -99,7 +108,10 @@ fun OverlayContent(
         }
         OverlayControls(
             isRunning = isRunning,
+            speedDpPerSecond = speed,
             onRestart = onRestart,
+            onSpeedDown = onSpeedDown,
+            onSpeedUp = onSpeedUp,
             onTogglePlayPause = onTogglePlayPause,
             onClose = onClose,
         )
@@ -155,7 +167,10 @@ private fun Countdown(seconds: Int, modifier: Modifier = Modifier) {
 @Composable
 private fun OverlayControls(
     isRunning: Boolean,
+    speedDpPerSecond: Int,
     onRestart: () -> Unit,
+    onSpeedDown: () -> Unit,
+    onSpeedUp: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -167,6 +182,18 @@ private fun OverlayControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OverlayIconButton(R.drawable.ic_replay, stringResource(R.string.overlay_restart), onRestart)
+        OverlayIconButton(R.drawable.ic_remove, stringResource(R.string.overlay_speed_down), onSpeedDown)
+        val speedDescription = stringResource(R.string.overlay_speed_description, speedDpPerSecond)
+        Text(
+            text = speedDpPerSecond.toString(),
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .widthIn(min = 32.dp)
+                .semantics { contentDescription = speedDescription },
+        )
+        OverlayIconButton(R.drawable.ic_add, stringResource(R.string.overlay_speed_up), onSpeedUp)
         Spacer(Modifier.weight(1f))
         OverlayIconButton(
             iconRes = if (isRunning) R.drawable.ic_pause else R.drawable.ic_play,
@@ -209,6 +236,8 @@ private fun OverlayContentPreview() {
         onMaxOffsetChange = {},
         onTogglePlayPause = {},
         onRestart = {},
+        onSpeedDown = {},
+        onSpeedUp = {},
         onClose = {},
     )
 }

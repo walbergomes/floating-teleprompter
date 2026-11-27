@@ -85,6 +85,36 @@ class TeleprompterSessionTest {
     }
 
     @Test
+    fun speedButtons_changeTheSpeedImmediatelyAndRememberIt() = runTest {
+        val session = createSession()
+        session.load(1)
+
+        session.increaseSpeed()
+        runCurrent()
+        assertEquals(55f, session.scrollState.value.speedDpPerSecond)
+        assertEquals(55f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+
+        session.decreaseSpeed()
+        session.decreaseSpeed()
+        runCurrent()
+        assertEquals(45f, session.scrollState.value.speedDpPerSecond)
+        assertEquals(45f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+    }
+
+    @Test
+    fun quickTaps_areNotUndoneByThePreferencesRoundTrip() = runTest {
+        val session = createSession()
+        session.load(1)
+
+        // Taps arrive before the previous writes have been echoed back by the preferences flow.
+        repeat(3) { session.increaseSpeed() }
+        runCurrent()
+
+        assertEquals(65f, session.scrollState.value.speedDpPerSecond)
+        assertEquals(65f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+    }
+
+    @Test
     fun preferenceChanges_updateTheStyleAndCountdownLive() = runTest {
         val session = createSession()
         session.load(1)
