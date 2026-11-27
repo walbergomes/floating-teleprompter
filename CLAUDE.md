@@ -50,6 +50,12 @@ Qualquer decisão que comprometa a qualidade da captura (gravar a tela, processa
 | targetSdk / compileSdk | O mais recente exigido pela Play Store | |
 | Testes | JUnit + Turbine (Flows) + Compose UI Test | |
 
+### Notas de build (decididas na Etapa 1)
+- Package / applicationId: `com.floatingteleprompter` (debug usa sufixo `.debug`, para conviver com o release no aparelho).
+- **AGP 9 compila Kotlin nativamente**: não aplicar `org.jetbrains.kotlin.android` nos módulos. Ele fica só no `build.gradle.kts` raiz com `apply false`, para fixar a versão do Kotlin.
+- `compileSdk` = **37.2** (exigido pelas versões atuais do AndroidX); `targetSdk` = **36** (exigência atual da Play Store). O aviso `OldTargetApi` do lint é esperado.
+- Annotation processing via **KSP** (Hilt, Room). Nada de kapt.
+
 ### Por que não Flutter
 - O overlay roda num Service, fora da Activity. No Flutter isso exige uma **segunda engine** só para a janela flutuante, com comunicação por mensagens: usa mais memória e é mais frágil.
 - O iOS **não permite** overlay sobre outros apps, então o ganho de multiplataforma seria pequeno.
