@@ -1,6 +1,7 @@
 package com.floatingteleprompter.scroll
 
 import com.floatingteleprompter.domain.model.ReadingPreferences
+import kotlin.math.ceil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -8,6 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ScrollPhase {
     /** At the top, waiting for play (initial state and after a restart). */
     Ready,
+
+    /** Counting down before scrolling from the top; see [ScrollState.countdownSecondsLeft]. */
+    CountingDown,
     Playing,
     Paused,
 
@@ -17,14 +21,17 @@ enum class ScrollPhase {
 
 /**
  * @property offsetDp how far the text has scrolled, in dp (the UI converts it to pixels).
+ * @property countdownSecondsLeft whole seconds left (3, 2, 1) while [phase] is [ScrollPhase.CountingDown], else 0.
  */
 data class ScrollState(
     val phase: ScrollPhase,
     val offsetDp: Float,
     val speedDpPerSecond: Float,
+    val countdownSecondsLeft: Int = 0,
 ) {
     /** Whether the UI must keep feeding frames to [ScrollEngine.onFrame]. */
-    val needsFrames: Boolean get() = phase == ScrollPhase.Playing
+    val needsFrames: Boolean
+        get() = phase == ScrollPhase.Playing || phase == ScrollPhase.CountingDown
 }
 
 /**
@@ -34,44 +41,58 @@ data class ScrollState(
  * the scroll looks the same at 60, 90 or 120 Hz. The UI calls [onFrame] with each frame's timestamp
  * (e.g. from `withFrameNanos`) while [ScrollState.needsFrames] is true.
  *
+ * Starting from the top runs an optional countdown first; resuming from a pause does not.
+ *
  * Not thread-safe: call it from the main thread only.
  */
-class ScrollEngine(speedDpPerSecond: Float) {
+class ScrollEngine(
+    speedDpPerSecond: Float,
+    countdownSeconds: Int = 0,
+) {
 
     private var phase = ScrollPhase.Ready
     private var speed = speedDpPerSecond.coerceIn(SPEED_RANGE)
+    private var countdownSeconds = countdownSeconds.coerceIn(COUNTDOWN_RANGE)
+    private var countdownRemainingNanos = 0L
 
     // Double accumulator: adding tiny per-frame increments to a large Float would drift over a long script.
     private var offset = 0.0
     private var maxOffset: Double? = null
     private var lastFrameNanos: Long? = null
 
+    private val isRunning: Boolean
+        get() = phase == ScrollPhase.Playing || phase == ScrollPhase.CountingDown
+
     private val _state = MutableStateFlow(currentState())
     val state: StateFlow<ScrollState> = _state.asStateFlow()
 
     fun play() {
         when (phase) {
-            ScrollPhase.Playing -> return
-            ScrollPhase.Finished -> {
+            ScrollPhase.Playing, ScrollPhase.CountingDown -> return
+            ScrollPhase.Paused -> phase = ScrollPhase.Playing
+            ScrollPhase.Ready, ScrollPhase.Finished -> {
                 offset = 0.0
-                phase = ScrollPhase.Playing
+                startFromTop()
             }
-            ScrollPhase.Ready, ScrollPhase.Paused -> phase = ScrollPhase.Playing
         }
         // The first frame after (re)starting only records the time, so the paused time isn't scrolled over.
         lastFrameNanos = null
         publish()
     }
 
+    /** Pausing during the countdown cancels it: the text stays at the top, ready to start again. */
     fun pause() {
-        if (phase != ScrollPhase.Playing) return
-        phase = ScrollPhase.Paused
+        phase = when (phase) {
+            ScrollPhase.Playing -> ScrollPhase.Paused
+            ScrollPhase.CountingDown -> ScrollPhase.Ready
+            else -> return
+        }
         lastFrameNanos = null
         publish()
     }
 
     fun togglePlayPause() {
-        if (phase == ScrollPhase.Playing) pause() else play()
+        if (isRunning) pause() else play()
     }
 
     /** Goes back to the top and waits for play. */
@@ -92,6 +113,11 @@ class ScrollEngine(speedDpPerSecond: Float) {
 
     fun decreaseSpeed() = setSpeed(speed - SPEED_STEP_DP_PER_SECOND)
 
+    /** Used the next time scrolling starts from the top; 0 disables the countdown. */
+    fun setCountdownSeconds(seconds: Int) {
+        countdownSeconds = seconds.coerceIn(COUNTDOWN_RANGE)
+    }
+
     /**
      * How far the text can scroll (content height minus viewport height), measured by the UI. Must be
      * updated whenever the text, font size or window size changes.
@@ -109,7 +135,7 @@ class ScrollEngine(speedDpPerSecond: Float) {
     }
 
     fun onFrame(frameTimeNanos: Long) {
-        if (phase != ScrollPhase.Playing) {
+        if (!isRunning) {
             lastFrameNanos = null
             return
         }
@@ -119,9 +145,23 @@ class ScrollEngine(speedDpPerSecond: Float) {
 
         // A long gap (window hidden, system hiccup) must not make the text jump ahead.
         val deltaNanos = (frameTimeNanos - last).coerceIn(0L, MAX_FRAME_DELTA_NANOS)
-        offset += speed.toDouble() * deltaNanos / NANOS_PER_SECOND
-        maxOffset?.let { max -> if (offset >= max) finish() }
+        if (phase == ScrollPhase.CountingDown) {
+            countdownRemainingNanos -= deltaNanos
+            if (countdownRemainingNanos <= 0) phase = ScrollPhase.Playing
+        } else {
+            offset += speed.toDouble() * deltaNanos / NANOS_PER_SECOND
+            maxOffset?.let { max -> if (offset >= max) finish() }
+        }
         publish()
+    }
+
+    private fun startFromTop() {
+        if (countdownSeconds > 0) {
+            countdownRemainingNanos = countdownSeconds * NANOS_PER_SECOND.toLong()
+            phase = ScrollPhase.CountingDown
+        } else {
+            phase = ScrollPhase.Playing
+        }
     }
 
     private fun finish() {
@@ -138,11 +178,17 @@ class ScrollEngine(speedDpPerSecond: Float) {
         phase = phase,
         offsetDp = offset.toFloat(),
         speedDpPerSecond = speed,
+        countdownSecondsLeft = if (phase == ScrollPhase.CountingDown) {
+            ceil(countdownRemainingNanos / NANOS_PER_SECOND).toInt()
+        } else {
+            0
+        },
     )
 
     companion object {
         val SPEED_RANGE = ReadingPreferences.SCROLL_SPEED_DP_PER_SECOND_RANGE
         const val SPEED_STEP_DP_PER_SECOND = 5f
+        val COUNTDOWN_RANGE = ReadingPreferences.COUNTDOWN_SECONDS_RANGE
         internal const val MAX_FRAME_DELTA_NANOS = 100_000_000L // 100 ms
         private const val NANOS_PER_SECOND = 1_000_000_000.0
     }
