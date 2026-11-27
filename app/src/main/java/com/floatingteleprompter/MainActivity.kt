@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.floatingteleprompter.ui.scripts.ScriptListScreen
+import com.floatingteleprompter.ui.navigation.AppNavHost
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             TeleprompterTheme {
-                ScriptListScreen()
+                AppNavHost()
             }
         }
     }

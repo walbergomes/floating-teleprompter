@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -21,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,23 +36,39 @@ import com.floatingteleprompter.ui.theme.TeleprompterTheme
 
 @Composable
 fun ScriptListScreen(
+    onNewScriptClick: () -> Unit,
+    onScriptClick: (scriptId: Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ScriptListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    ScriptListContent(uiState = uiState, modifier = modifier)
+    ScriptListContent(
+        uiState = uiState,
+        onNewScriptClick = onNewScriptClick,
+        onScriptClick = onScriptClick,
+        modifier = modifier,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScriptListContent(
     uiState: ScriptListUiState,
+    onNewScriptClick: () -> Unit,
+    onScriptClick: (scriptId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.scripts_title)) })
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onNewScriptClick,
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                text = { Text(stringResource(R.string.scripts_new)) },
+            )
         },
     ) { innerPadding ->
         when (uiState) {
@@ -63,7 +82,11 @@ fun ScriptListContent(
                             .fillMaxSize(),
                     )
                 } else {
-                    ScriptList(scripts = uiState.scripts, contentPadding = innerPadding)
+                    ScriptList(
+                        scripts = uiState.scripts,
+                        onScriptClick = onScriptClick,
+                        contentPadding = innerPadding,
+                    )
                 }
         }
     }
@@ -72,6 +95,7 @@ fun ScriptListContent(
 @Composable
 private fun ScriptList(
     scripts: List<ScriptListItem>,
+    onScriptClick: (scriptId: Long) -> Unit,
     contentPadding: PaddingValues,
 ) {
     LazyColumn(
@@ -80,12 +104,17 @@ private fun ScriptList(
             start = 16.dp,
             end = 16.dp,
             top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 16.dp,
+            // Extra room so the last card can scroll above the floating action button.
+            bottom = contentPadding.calculateBottomPadding() + 88.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(items = scripts, key = { it.id }) { script ->
-            ScriptCard(item = script, modifier = Modifier.animateItem())
+            ScriptCard(
+                item = script,
+                onClick = { onScriptClick(script.id) },
+                modifier = Modifier.animateItem(),
+            )
         }
     }
 }
@@ -93,9 +122,10 @@ private fun ScriptList(
 @Composable
 private fun ScriptCard(
     item: ScriptListItem,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -162,7 +192,11 @@ private fun EmptyScripts(modifier: Modifier = Modifier) {
 @Composable
 private fun ScriptListEmptyPreview() {
     TeleprompterTheme(dynamicColor = false) {
-        ScriptListContent(uiState = ScriptListUiState.Loaded(emptyList()))
+        ScriptListContent(
+            uiState = ScriptListUiState.Loaded(emptyList()),
+            onNewScriptClick = {},
+            onScriptClick = {},
+        )
     }
 }
 
@@ -177,6 +211,8 @@ private fun ScriptListPreview() {
                     ScriptListItem(2, "", "Roteiro sem título com um texto bem longo para ver as reticências", 0L),
                 ),
             ),
+            onNewScriptClick = {},
+            onScriptClick = {},
         )
     }
 }
