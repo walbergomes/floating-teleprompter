@@ -1,0 +1,56 @@
+package com.floatingteleprompter.ui.scripts
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.floatingteleprompter.data.repository.ScriptRepository
+import com.floatingteleprompter.domain.model.Script
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+sealed interface ScriptListUiState {
+    data object Loading : ScriptListUiState
+    data class Loaded(val scripts: List<ScriptListItem>) : ScriptListUiState
+}
+
+data class ScriptListItem(
+    val id: Long,
+    val title: String,
+    /** Single-line excerpt of the content, already trimmed to [PREVIEW_MAX_LENGTH]. */
+    val preview: String,
+    val updatedAt: Long,
+)
+
+@HiltViewModel
+class ScriptListViewModel @Inject constructor(
+    scriptRepository: ScriptRepository,
+) : ViewModel() {
+
+    val uiState: StateFlow<ScriptListUiState> = scriptRepository.observeScripts()
+        .map { scripts -> ScriptListUiState.Loaded(scripts.map(Script::toListItem)) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
+            initialValue = ScriptListUiState.Loading,
+        )
+}
+
+internal const val PREVIEW_MAX_LENGTH = 160
+
+private val whitespace = Regex("\\s+")
+
+internal fun Script.toListItem() = ScriptListItem(
+    id = id,
+    title = title,
+    preview = content.replace(whitespace, " ").trim().truncate(PREVIEW_MAX_LENGTH),
+    updatedAt = updatedAt,
+)
+
+/** Cuts to [maxLength] chars without leaving half of a surrogate pair (e.g. an emoji) at the end. */
+private fun String.truncate(maxLength: Int): String {
+    val cut = take(maxLength)
+    return if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
+}
