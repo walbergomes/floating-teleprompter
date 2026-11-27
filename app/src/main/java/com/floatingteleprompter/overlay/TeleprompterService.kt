@@ -16,13 +16,14 @@ import com.floatingteleprompter.ui.theme.TeleprompterTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
  * Foreground service that keeps the floating teleprompter window alive while the user records with another
  * app. Started with [startIntent] (the script id travels in the Intent; the text is read from the repository)
  * and stopped from the window, the notification or [stopIntent].
+ *
+ * Android glue only; what is shown and how it scrolls lives in [TeleprompterSession].
  */
 @AndroidEntryPoint
 class TeleprompterService : LifecycleService() {
@@ -34,12 +35,13 @@ class TeleprompterService : LifecycleService() {
     lateinit var readingPreferencesRepository: ReadingPreferencesRepository
 
     private lateinit var overlayWindowManager: OverlayWindowManager
-    private val overlayState = MutableStateFlow<OverlayUiState?>(null)
-    private var scriptJob: Job? = null
+    private lateinit var session: TeleprompterSession
+    private var loadJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
         overlayWindowManager = OverlayWindowManager(this)
+        session = TeleprompterSession(scriptRepository, readingPreferencesRepository, lifecycleScope)
         TeleprompterNotification.createChannel(this)
     }
 
@@ -50,7 +52,7 @@ class TeleprompterService : LifecycleService() {
             return START_NOT_STICKY
         }
         // Must happen promptly after startForegroundService(), before any asynchronous work.
-        startForeground(scriptTitle = overlayState.value?.scriptTitle)
+        startForeground(scriptTitle = session.content.value?.scriptTitle)
         val scriptId = intent?.getLongExtra(EXTRA_SCRIPT_ID, NO_SCRIPT_ID) ?: NO_SCRIPT_ID
         if (scriptId == NO_SCRIPT_ID) stopSelf() else showScript(scriptId)
         // Without the Intent there is no script to show, so never restart automatically.
@@ -69,29 +71,34 @@ class TeleprompterService : LifecycleService() {
 
     /** Starting again while running just swaps the script shown in the same window. */
     private fun showScript(scriptId: Long) {
-        scriptJob?.cancel()
-        scriptJob = lifecycleScope.launch {
-            val script = scriptRepository.getScript(scriptId)
-            if (script == null) {
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
+            if (!session.load(scriptId)) {
                 stopSelf()
                 return@launch
             }
-            startForeground(scriptTitle = script.title)
-            readingPreferencesRepository.readingPreferences.collect { preferences ->
-                overlayState.value = OverlayUiState(script.title, script.content, preferences)
-                // Shown only once there is content, so an empty window never blocks touches.
-                if (!overlayWindowManager.isShowing && !overlayWindowManager.show { OverlayRoot() }) {
-                    stopSelf()
-                }
+            startForeground(scriptTitle = session.content.value?.scriptTitle)
+            // Shown only once there is content, so an empty window never blocks touches.
+            if (!overlayWindowManager.isShowing && !overlayWindowManager.show { OverlayRoot() }) {
+                stopSelf()
             }
         }
     }
 
     @Composable
     private fun OverlayRoot() {
-        val state = overlayState.collectAsStateWithLifecycle().value ?: return
+        val content = session.content.collectAsStateWithLifecycle().value ?: return
+        val scrollState = session.scrollState.collectAsStateWithLifecycle()
         TeleprompterTheme(darkTheme = true, dynamicColor = false) {
-            OverlayContent(state = state, onClose = ::stopSelf)
+            OverlayContent(
+                state = content,
+                scrollState = scrollState,
+                onFrame = session::onFrame,
+                onMaxOffsetChange = session::setMaxOffset,
+                onTogglePlayPause = session::togglePlayPause,
+                onRestart = session::restart,
+                onClose = ::stopSelf,
+            )
         }
     }
 
