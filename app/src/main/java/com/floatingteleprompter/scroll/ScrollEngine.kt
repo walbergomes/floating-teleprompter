@@ -1,0 +1,149 @@
+package com.floatingteleprompter.scroll
+
+import com.floatingteleprompter.domain.model.ReadingPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class ScrollPhase {
+    /** At the top, waiting for play (initial state and after a restart). */
+    Ready,
+    Playing,
+    Paused,
+
+    /** Reached the end of the text. */
+    Finished,
+}
+
+/**
+ * @property offsetDp how far the text has scrolled, in dp (the UI converts it to pixels).
+ */
+data class ScrollState(
+    val phase: ScrollPhase,
+    val offsetDp: Float,
+    val speedDpPerSecond: Float,
+) {
+    /** Whether the UI must keep feeding frames to [ScrollEngine.onFrame]. */
+    val needsFrames: Boolean get() = phase == ScrollPhase.Playing
+}
+
+/**
+ * Teleprompter scrolling logic, independent of any UI.
+ *
+ * The position advances by real elapsed time between frames (speed × frame delta), never by fixed steps, so
+ * the scroll looks the same at 60, 90 or 120 Hz. The UI calls [onFrame] with each frame's timestamp
+ * (e.g. from `withFrameNanos`) while [ScrollState.needsFrames] is true.
+ *
+ * Not thread-safe: call it from the main thread only.
+ */
+class ScrollEngine(speedDpPerSecond: Float) {
+
+    private var phase = ScrollPhase.Ready
+    private var speed = speedDpPerSecond.coerceIn(SPEED_RANGE)
+
+    // Double accumulator: adding tiny per-frame increments to a large Float would drift over a long script.
+    private var offset = 0.0
+    private var maxOffset: Double? = null
+    private var lastFrameNanos: Long? = null
+
+    private val _state = MutableStateFlow(currentState())
+    val state: StateFlow<ScrollState> = _state.asStateFlow()
+
+    fun play() {
+        when (phase) {
+            ScrollPhase.Playing -> return
+            ScrollPhase.Finished -> {
+                offset = 0.0
+                phase = ScrollPhase.Playing
+            }
+            ScrollPhase.Ready, ScrollPhase.Paused -> phase = ScrollPhase.Playing
+        }
+        // The first frame after (re)starting only records the time, so the paused time isn't scrolled over.
+        lastFrameNanos = null
+        publish()
+    }
+
+    fun pause() {
+        if (phase != ScrollPhase.Playing) return
+        phase = ScrollPhase.Paused
+        lastFrameNanos = null
+        publish()
+    }
+
+    fun togglePlayPause() {
+        if (phase == ScrollPhase.Playing) pause() else play()
+    }
+
+    /** Goes back to the top and waits for play. */
+    fun restart() {
+        offset = 0.0
+        phase = ScrollPhase.Ready
+        lastFrameNanos = null
+        publish()
+    }
+
+    /** Takes effect immediately, even mid-scroll. Clamped to the allowed range. */
+    fun setSpeed(dpPerSecond: Float) {
+        speed = dpPerSecond.coerceIn(SPEED_RANGE)
+        publish()
+    }
+
+    fun increaseSpeed() = setSpeed(speed + SPEED_STEP_DP_PER_SECOND)
+
+    fun decreaseSpeed() = setSpeed(speed - SPEED_STEP_DP_PER_SECOND)
+
+    /**
+     * How far the text can scroll (content height minus viewport height), measured by the UI. Must be
+     * updated whenever the text, font size or window size changes.
+     */
+    fun setMaxOffset(maxOffsetDp: Float) {
+        val max = maxOffsetDp.coerceAtLeast(0f).toDouble()
+        maxOffset = max
+        if (offset > max) offset = max
+        when {
+            phase == ScrollPhase.Playing && offset >= max -> finish()
+            // The content grew after the end was reached (bigger font, smaller window): allow resuming.
+            phase == ScrollPhase.Finished && offset < max -> phase = ScrollPhase.Paused
+        }
+        publish()
+    }
+
+    fun onFrame(frameTimeNanos: Long) {
+        if (phase != ScrollPhase.Playing) {
+            lastFrameNanos = null
+            return
+        }
+        val last = lastFrameNanos
+        lastFrameNanos = frameTimeNanos
+        if (last == null) return
+
+        // A long gap (window hidden, system hiccup) must not make the text jump ahead.
+        val deltaNanos = (frameTimeNanos - last).coerceIn(0L, MAX_FRAME_DELTA_NANOS)
+        offset += speed.toDouble() * deltaNanos / NANOS_PER_SECOND
+        maxOffset?.let { max -> if (offset >= max) finish() }
+        publish()
+    }
+
+    private fun finish() {
+        offset = maxOffset ?: offset
+        phase = ScrollPhase.Finished
+        lastFrameNanos = null
+    }
+
+    private fun publish() {
+        _state.value = currentState()
+    }
+
+    private fun currentState() = ScrollState(
+        phase = phase,
+        offsetDp = offset.toFloat(),
+        speedDpPerSecond = speed,
+    )
+
+    companion object {
+        val SPEED_RANGE = ReadingPreferences.SCROLL_SPEED_DP_PER_SECOND_RANGE
+        const val SPEED_STEP_DP_PER_SECOND = 5f
+        internal const val MAX_FRAME_DELTA_NANOS = 100_000_000L // 100 ms
+        private const val NANOS_PER_SECOND = 1_000_000_000.0
+    }
+}
