@@ -60,4 +60,5 @@
     <string name="action_close">Fechar</string>
     <string name="action_play">Iniciar</string>
     <string name="action_pause">Pausar</string>
+    <string name="action_resume">Retomar</string>
 </resources>
