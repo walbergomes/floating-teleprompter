@@ -180,6 +180,85 @@ class ScrollEngineTest {
         assertEquals(ScrollEngine.SPEED_RANGE.endInclusive, ScrollEngine(10_000f).state.value.speedDpPerSecond)
     }
 
+    // Countdown
+
+    @Test
+    fun play_fromTheTop_countsDownBeforeScrolling() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f, countdownSeconds = 3)
+
+        engine.play()
+        assertEquals(ScrollPhase.CountingDown, engine.phase())
+        assertEquals(3, engine.state.value.countdownSecondsLeft)
+        assertTrue(engine.state.value.needsFrames)
+
+        engine.runFor(seconds = 1.0)
+        assertEquals(2, engine.state.value.countdownSecondsLeft)
+        engine.runFor(seconds = 1.5)
+        assertEquals(1, engine.state.value.countdownSecondsLeft)
+        assertEquals(0f, engine.offset())
+
+        engine.runFor(seconds = 0.5)
+        assertEquals(ScrollPhase.Playing, engine.phase())
+        assertEquals(0, engine.state.value.countdownSecondsLeft)
+
+        engine.runFor(seconds = 1.0)
+        assertEquals(30f, engine.offset(), 0.01f)
+    }
+
+    @Test
+    fun resumingFromAPause_skipsTheCountdown() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f, countdownSeconds = 3)
+        engine.play()
+        engine.runFor(seconds = 4.0)
+
+        engine.pause()
+        engine.play()
+
+        assertEquals(ScrollPhase.Playing, engine.phase())
+    }
+
+    @Test
+    fun pausingDuringTheCountdown_cancelsItAndTheNextPlayStartsItOver() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f, countdownSeconds = 3)
+        engine.play()
+        engine.runFor(seconds = 2.0)
+
+        engine.togglePlayPause()
+        assertEquals(ScrollPhase.Ready, engine.phase())
+        assertEquals(0, engine.state.value.countdownSecondsLeft)
+
+        engine.play()
+        assertEquals(3, engine.state.value.countdownSecondsLeft)
+    }
+
+    @Test
+    fun restartingAfterTheEnd_countsDownAgain() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f, countdownSeconds = 2)
+        engine.setMaxOffset(30f)
+        engine.play()
+        engine.runFor(seconds = 4.0)
+        assertEquals(ScrollPhase.Finished, engine.phase())
+
+        engine.play()
+
+        assertEquals(ScrollPhase.CountingDown, engine.phase())
+        assertEquals(0f, engine.offset())
+    }
+
+    @Test
+    fun setCountdownSeconds_appliesToTheNextStartAndIsClamped() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f, countdownSeconds = 3)
+
+        engine.setCountdownSeconds(0)
+        engine.play()
+        assertEquals(ScrollPhase.Playing, engine.phase())
+
+        engine.restart()
+        engine.setCountdownSeconds(99)
+        engine.play()
+        assertEquals(ScrollEngine.COUNTDOWN_RANGE.last, engine.state.value.countdownSecondsLeft)
+    }
+
     // End of the text
 
     @Test
