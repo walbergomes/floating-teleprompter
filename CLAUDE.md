@@ -195,6 +195,6 @@ Posição/tamanho do overlay (DataStore):
 - Código em inglês; textos da UI em **pt-BR** via `strings.xml` (preparado para i18n).
 - Sem lógica de negócio em Composables; estado vem do ViewModel/Service via `StateFlow`.
   - **Exceção:** estado que alimenta `TextField` (ex.: editor de roteiro) fica em snapshot state do Compose (`mutableStateOf`) no ViewModel, porque o `TextField` precisa de atualização síncrona; com `StateFlow` o teclado pode perder caracteres ao digitar rápido.
-- Toda mudança no overlay deve ser testada em: Android 8 (API 26), 12, 14 e na versão mais recente.
-- Testar com aparelhos com notch/punch-hole e em retrato e paisagem.
+- **Aparelho de teste:** o app é para uso pessoal e é testado só no celular do usuário: **Galaxy S23 (Android 17, câmera punch-hole)**, via adb, em retrato e paisagem. Não usamos emuladores.
+- O código continua compatível com o `minSdk` 26 (checagens de versão, APIs antigas), mas versões anteriores ao Android 17 não são testadas em aparelho.
 - Testes instrumentados: `./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true`. Sem essa flag o AGP desinstala o app ao final e apaga os dados do aparelho.
