@@ -16,6 +16,10 @@
     <string name="editor_field_title">Título</string>
     <string name="editor_field_content">Texto do roteiro</string>
     <string name="editor_content_placeholder">Digite ou cole aqui o texto que você vai ler durante a gravação.</string>
+    <string name="dialog_discard_title">Descartar alterações?</string>
+    <string name="dialog_discard_message">As alterações feitas neste roteiro ainda não foram salvas.</string>
+    <string name="dialog_discard_confirm">Descartar</string>
+    <string name="dialog_discard_dismiss">Continuar editando</string>
 
     <!-- Ações comuns -->
     <string name="action_back">Voltar</string>
