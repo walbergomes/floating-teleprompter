@@ -9,9 +9,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.floatingteleprompter.ui.onboarding.OnboardingScreen
 import com.floatingteleprompter.ui.scripts.ScriptEditorScreen
 import com.floatingteleprompter.ui.scripts.ScriptListScreen
 import kotlinx.serialization.Serializable
+
+@Serializable
+data object OnboardingDestination
 
 @Serializable
 data object ScriptListDestination
@@ -22,9 +26,28 @@ data object NewScriptDestination
 @Serializable
 data class EditScriptDestination(val scriptId: Long)
 
+/**
+ * @param startWithOnboarding true when a required permission is missing at launch; the onboarding then
+ * replaces itself with the script list once the user continues.
+ */
 @Composable
-fun AppNavHost(navController: NavHostController = rememberNavController()) {
-    NavHost(navController = navController, startDestination = ScriptListDestination) {
+fun AppNavHost(
+    startWithOnboarding: Boolean,
+    navController: NavHostController = rememberNavController(),
+) {
+    NavHost(
+        navController = navController,
+        startDestination = if (startWithOnboarding) OnboardingDestination else ScriptListDestination,
+    ) {
+        composable<OnboardingDestination> {
+            OnboardingScreen(
+                onContinue = dropUnlessResumed {
+                    navController.navigate(ScriptListDestination) {
+                        popUpTo<OnboardingDestination> { inclusive = true }
+                    }
+                },
+            )
+        }
         composable<ScriptListDestination> { entry ->
             ScriptListScreen(
                 // dropUnlessResumed / isResumed ignore double taps that would push two editors.

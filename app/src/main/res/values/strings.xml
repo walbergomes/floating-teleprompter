@@ -23,9 +23,25 @@
     <string name="dialog_delete_title">Excluir roteiro?</string>
     <string name="dialog_delete_message">Esta ação não pode ser desfeita.</string>
 
+    <!-- Onboarding e permissões -->
+    <string name="onboarding_title">Antes de começar</string>
+    <string name="onboarding_intro">O Teleprompter mostra o seu roteiro numa janela flutuante por cima do app de câmera. Quem grava é a câmera do celular: o texto não aparece no vídeo e o app não precisa de acesso à câmera nem ao microfone.</string>
+    <string name="permission_required">Obrigatória</string>
+    <string name="permission_recommended">Recomendada</string>
+    <string name="permission_granted">Permitida</string>
+    <string name="permission_overlay_title">Mostrar sobre outros apps</string>
+    <string name="permission_overlay_description">Necessária para exibir o texto por cima do app de câmera.</string>
+    <string name="permission_overlay_hint">Na tela que abrir, procure “Teleprompter” e ative a permissão.</string>
+    <string name="permission_notifications_title">Notificações</string>
+    <string name="permission_notifications_description">Para pausar ou fechar o teleprompter direto pela notificação.</string>
+    <string name="permission_notifications_blocked_hint">As notificações estão desativadas para este app. Ative nas configurações.</string>
+
     <!-- Ações comuns -->
     <string name="action_back">Voltar</string>
     <string name="action_save">Salvar</string>
     <string name="action_delete">Excluir</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_allow">Permitir</string>
+    <string name="action_open_settings">Abrir configurações</string>
+    <string name="action_continue">Continuar</string>
 </resources>
