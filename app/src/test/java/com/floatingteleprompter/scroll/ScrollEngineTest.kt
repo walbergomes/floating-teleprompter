@@ -1,0 +1,251 @@
+package com.floatingteleprompter.scroll
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScrollEngineTest {
+
+    private var clockNanos = 0L
+
+    private fun ScrollEngine.offset() = state.value.offsetDp
+    private fun ScrollEngine.phase() = state.value.phase
+
+    /** Feeds frames at [hz] for [seconds] of simulated time, like withFrameNanos would. */
+    private fun ScrollEngine.runFor(seconds: Double, hz: Int = 60) {
+        val frameNanos = 1_000_000_000L / hz
+        val end = clockNanos + (seconds * 1_000_000_000).toLong()
+        onFrame(clockNanos)
+        while (clockNanos < end) {
+            clockNanos = minOf(clockNanos + frameNanos, end)
+            onFrame(clockNanos)
+        }
+    }
+
+    // Basics
+
+    @Test
+    fun startsReadyAtTheTop() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+
+        assertEquals(ScrollPhase.Ready, engine.phase())
+        assertEquals(0f, engine.offset())
+        assertFalse(engine.state.value.needsFrames)
+    }
+
+    @Test
+    fun framesAreIgnoredUntilPlay() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+
+        engine.runFor(seconds = 2.0)
+
+        assertEquals(0f, engine.offset())
+    }
+
+    @Test
+    fun play_scrollsBySpeedTimesElapsedTime() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+
+        engine.play()
+        engine.runFor(seconds = 2.0)
+
+        assertEquals(ScrollPhase.Playing, engine.phase())
+        assertEquals(60f, engine.offset(), 0.01f)
+    }
+
+    @Test
+    fun scrollDistance_isTheSameAt60_90And120Hz() {
+        val offsets = listOf(60, 90, 120).map { hz ->
+            clockNanos = 0L
+            ScrollEngine(speedDpPerSecond = 40f).apply {
+                play()
+                runFor(seconds = 3.0, hz = hz)
+            }.offset()
+        }
+
+        offsets.forEach { assertEquals(120f, it, 0.01f) }
+    }
+
+    @Test
+    fun firstFrameAfterPlay_onlyRecordsTheTime() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        clockNanos = 50_000_000_000L // frames' clock is arbitrary (time since boot)
+
+        engine.play()
+        engine.onFrame(clockNanos)
+
+        assertEquals(0f, engine.offset())
+    }
+
+    @Test
+    fun longGapBetweenFrames_isCappedSoTheTextDoesNotJump() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.play()
+
+        engine.onFrame(0L)
+        engine.onFrame(5_000_000_000L) // 5 s without frames
+
+        val cappedSeconds = ScrollEngine.MAX_FRAME_DELTA_NANOS / 1e9f
+        assertEquals(30f * cappedSeconds, engine.offset(), 0.001f)
+    }
+
+    @Test
+    fun framesGoingBackInTime_areIgnored() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.play()
+
+        engine.onFrame(1_000_000_000L)
+        engine.onFrame(500_000_000L)
+
+        assertEquals(0f, engine.offset())
+    }
+
+    // Pause / resume / restart
+
+    @Test
+    fun pause_stopsScrolling_andResumeSkipsThePausedTime() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.play()
+        engine.runFor(seconds = 1.0)
+
+        engine.pause()
+        clockNanos += 10_000_000_000L // 10 s paused
+        engine.onFrame(clockNanos)
+        assertEquals(ScrollPhase.Paused, engine.phase())
+        assertEquals(30f, engine.offset(), 0.01f)
+
+        engine.play()
+        engine.runFor(seconds = 1.0)
+        assertEquals(60f, engine.offset(), 0.01f)
+    }
+
+    @Test
+    fun togglePlayPause_alternates() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+
+        engine.togglePlayPause()
+        assertEquals(ScrollPhase.Playing, engine.phase())
+
+        engine.togglePlayPause()
+        assertEquals(ScrollPhase.Paused, engine.phase())
+    }
+
+    @Test
+    fun restart_goesBackToTheTopAndWaits() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.play()
+        engine.runFor(seconds = 2.0)
+
+        engine.restart()
+        engine.runFor(seconds = 1.0)
+
+        assertEquals(ScrollPhase.Ready, engine.phase())
+        assertEquals(0f, engine.offset())
+    }
+
+    // Speed
+
+    @Test
+    fun speedChanges_applyImmediatelyMidScroll() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.play()
+        engine.runFor(seconds = 1.0)
+
+        engine.setSpeed(60f)
+        engine.runFor(seconds = 1.0)
+
+        assertEquals(90f, engine.offset(), 0.01f)
+    }
+
+    @Test
+    fun increaseAndDecreaseSpeed_stepAndStayWithinRange() {
+        val range = ScrollEngine.SPEED_RANGE
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+
+        engine.increaseSpeed()
+        assertEquals(30f + ScrollEngine.SPEED_STEP_DP_PER_SECOND, engine.state.value.speedDpPerSecond)
+
+        engine.setSpeed(range.endInclusive)
+        engine.increaseSpeed()
+        assertEquals(range.endInclusive, engine.state.value.speedDpPerSecond)
+
+        engine.setSpeed(range.start)
+        engine.decreaseSpeed()
+        assertEquals(range.start, engine.state.value.speedDpPerSecond)
+    }
+
+    @Test
+    fun initialSpeedOutOfRange_isClamped() {
+        assertEquals(ScrollEngine.SPEED_RANGE.endInclusive, ScrollEngine(10_000f).state.value.speedDpPerSecond)
+    }
+
+    // End of the text
+
+    @Test
+    fun reachingTheEnd_finishesExactlyAtTheLimit() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(45f)
+        engine.play()
+
+        engine.runFor(seconds = 3.0)
+
+        assertEquals(ScrollPhase.Finished, engine.phase())
+        assertEquals(45f, engine.offset())
+        assertFalse(engine.state.value.needsFrames)
+    }
+
+    @Test
+    fun play_afterFinishing_startsAgainFromTheTop() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(30f)
+        engine.play()
+        engine.runFor(seconds = 2.0)
+
+        engine.play()
+
+        assertEquals(ScrollPhase.Playing, engine.phase())
+        assertEquals(0f, engine.offset())
+    }
+
+    @Test
+    fun textThatFitsTheWindow_finishesOnTheFirstFrame() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(0f)
+        engine.play()
+
+        engine.runFor(seconds = 0.1)
+
+        assertEquals(ScrollPhase.Finished, engine.phase())
+        assertEquals(0f, engine.offset())
+    }
+
+    @Test
+    fun shrinkingTheLimitBelowTheOffset_clampsAndFinishes() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(1_000f)
+        engine.play()
+        engine.runFor(seconds = 2.0)
+
+        engine.setMaxOffset(20f) // e.g. the font got smaller
+
+        assertEquals(20f, engine.offset())
+        assertEquals(ScrollPhase.Finished, engine.phase())
+    }
+
+    @Test
+    fun growingTheLimitAfterFinishing_allowsResumingFromThere() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(30f)
+        engine.play()
+        engine.runFor(seconds = 2.0)
+
+        engine.setMaxOffset(300f) // e.g. the font got bigger
+        assertEquals(ScrollPhase.Paused, engine.phase())
+
+        engine.play()
+        engine.runFor(seconds = 1.0)
+        assertEquals(60f, engine.offset(), 0.01f)
+        assertTrue(engine.state.value.needsFrames)
+    }
+}
