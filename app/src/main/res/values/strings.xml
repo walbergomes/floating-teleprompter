@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Teleprompter</string>
+
+    <!-- Lista de roteiros -->
+    <string name="scripts_title">Roteiros</string>
+    <string name="scripts_empty_title">Nenhum roteiro ainda</string>
+    <string name="scripts_empty_message">Crie seu primeiro roteiro para gravar lendo o texto numa janela flutuante sobre a câmera.</string>
 </resources>
