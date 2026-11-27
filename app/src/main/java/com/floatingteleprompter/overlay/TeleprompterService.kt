@@ -16,6 +16,9 @@ import com.floatingteleprompter.ui.theme.TeleprompterTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -43,16 +46,27 @@ class TeleprompterService : LifecycleService() {
         overlayWindowManager = OverlayWindowManager(this)
         session = TeleprompterSession(scriptRepository, readingPreferencesRepository, lifecycleScope)
         TeleprompterNotification.createChannel(this)
+        keepNotificationInSync()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_TOGGLE_PLAY_PAUSE -> {
+                // A stale notification action can't revive a teleprompter that is no longer on screen.
+                if (overlayWindowManager.isShowing) session.togglePlayPause() else stopSelf()
+                return START_NOT_STICKY
+            }
         }
         // Must happen promptly after startForegroundService(), before any asynchronous work.
-        startForeground(scriptTitle = session.content.value?.scriptTitle)
+        startForeground(
+            scriptTitle = session.content.value?.scriptTitle,
+            playbackAction = PlaybackAction.of(session.scrollState.value.phase),
+        )
         val scriptId = intent?.getLongExtra(EXTRA_SCRIPT_ID, NO_SCRIPT_ID) ?: NO_SCRIPT_ID
         if (scriptId == NO_SCRIPT_ID) stopSelf() else showScript(scriptId)
         // Without the Intent there is no script to show, so never restart automatically.
@@ -77,11 +91,24 @@ class TeleprompterService : LifecycleService() {
                 stopSelf()
                 return@launch
             }
-            startForeground(scriptTitle = session.content.value?.scriptTitle)
             // Shown only once there is content, so an empty window never blocks touches.
             if (!overlayWindowManager.isShowing && !overlayWindowManager.show { OverlayRoot() }) {
                 stopSelf()
             }
+        }
+    }
+
+    /** Updates the notification when the script or the play/pause action changes (not on every frame). */
+    private fun keepNotificationInSync() {
+        lifecycleScope.launch {
+            combine(
+                session.content.map { it?.scriptTitle },
+                session.scrollState.map { PlaybackAction.of(it.phase) },
+            ) { title, action -> title to action }
+                .distinctUntilChanged()
+                .collect { (title, action) ->
+                    if (title != null) startForeground(scriptTitle = title, playbackAction = action)
+                }
         }
     }
 
@@ -104,11 +131,11 @@ class TeleprompterService : LifecycleService() {
         }
     }
 
-    private fun startForeground(scriptTitle: String?) {
+    private fun startForeground(scriptTitle: String?, playbackAction: PlaybackAction) {
         ServiceCompat.startForeground(
             this,
             TeleprompterNotification.NOTIFICATION_ID,
-            TeleprompterNotification.build(this, scriptTitle),
+            TeleprompterNotification.build(this, scriptTitle, playbackAction),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             } else {
@@ -119,6 +146,7 @@ class TeleprompterService : LifecycleService() {
 
     companion object {
         private const val ACTION_STOP = "com.floatingteleprompter.action.STOP_TELEPROMPTER"
+        private const val ACTION_TOGGLE_PLAY_PAUSE = "com.floatingteleprompter.action.TOGGLE_PLAY_PAUSE"
         private const val EXTRA_SCRIPT_ID = "scriptId"
         private const val NO_SCRIPT_ID = -1L
 
@@ -127,5 +155,8 @@ class TeleprompterService : LifecycleService() {
 
         fun stopIntent(context: Context): Intent =
             Intent(context, TeleprompterService::class.java).setAction(ACTION_STOP)
+
+        fun togglePlayPauseIntent(context: Context): Intent =
+            Intent(context, TeleprompterService::class.java).setAction(ACTION_TOGGLE_PLAY_PAUSE)
     }
 }
