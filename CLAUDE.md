@@ -152,9 +152,13 @@ data class Script(
 )
 ```
 
-Preferências (DataStore):
-- `fontSizeSp`, `scrollSpeed`, `textColor`, `backgroundOpacity`, `mirrored` (espelhar horizontal), `countdownSeconds`
-- `overlayX`, `overlayY`, `overlayWidth`, `overlayHeight`
+Preferências de leitura (DataStore, arquivo `reading_preferences`):
+- `fontSizeSp`, `scrollSpeedDpPerSecond` (velocidade em **dp/s**), `textColorArgb`, `backgroundOpacity`, `mirrored` (espelhar horizontal), `countdownSeconds`
+- Faixas válidas e padrões ficam em `ReadingPreferences`; o repositório limita os valores na escrita e na leitura.
+- Os nomes das chaves ficam gravados no aparelho: renomear exige migração.
+
+Posição/tamanho do overlay (DataStore):
+- `overlayX`, `overlayY`, `overlayWidth`, `overlayHeight`: definidos na etapa de arrastar/redimensionar (unidade e separação retrato/paisagem a decidir lá).
 
 ---
 
@@ -192,3 +196,4 @@ Preferências (DataStore):
 - Sem lógica de negócio em Composables; estado vem do ViewModel/Service via `StateFlow`.
 - Toda mudança no overlay deve ser testada em: Android 8 (API 26), 12, 14 e na versão mais recente.
 - Testar com aparelhos com notch/punch-hole e em retrato e paisagem.
+- Testes instrumentados: `./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true`. Sem essa flag o AGP desinstala o app ao final e apaga os dados do aparelho.
