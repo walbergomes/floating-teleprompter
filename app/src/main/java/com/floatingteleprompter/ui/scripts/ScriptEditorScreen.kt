@@ -57,6 +57,7 @@ fun ScriptEditorScreen(
         onTitleChange = viewModel::onTitleChange,
         onContentChange = viewModel::onContentChange,
         onSave = viewModel::save,
+        onDelete = viewModel::delete,
         onClose = onClose,
     )
 }
@@ -68,10 +69,12 @@ fun ScriptEditorContent(
     onTitleChange: (String) -> Unit,
     onContentChange: (String) -> Unit,
     onSave: () -> Unit,
+    onDelete: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     val requestClose = {
         if (uiState.hasUnsavedChanges) showDiscardDialog = true else onClose()
     }
@@ -102,6 +105,29 @@ fun ScriptEditorContent(
         )
     }
 
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text(stringResource(R.string.dialog_delete_title)) },
+            text = { Text(stringResource(R.string.dialog_delete_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDelete()
+                    },
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -122,6 +148,14 @@ fun ScriptEditorContent(
                     }
                 },
                 actions = {
+                    if (!uiState.isNewScript && !uiState.isLoading) {
+                        IconButton(onClick = { showDeleteDialog = true }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_delete),
+                                contentDescription = stringResource(R.string.action_delete),
+                            )
+                        }
+                    }
                     TextButton(onClick = onSave, enabled = uiState.canSave) {
                         Text(stringResource(R.string.action_save))
                     }
@@ -186,6 +220,7 @@ private fun ScriptEditorPreview() {
             onTitleChange = {},
             onContentChange = {},
             onSave = {},
+            onDelete = {},
             onClose = {},
         )
     }

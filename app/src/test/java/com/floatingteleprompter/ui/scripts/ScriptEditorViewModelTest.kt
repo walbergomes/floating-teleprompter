@@ -127,6 +127,29 @@ class ScriptEditorViewModelTest {
     }
 
     @Test
+    fun existingScript_delete_removesItAndFinishes() = runTest {
+        val viewModel = createViewModel(scriptId = existingScript.id)
+        advanceUntilIdle()
+
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertTrue(repository.currentScripts.isEmpty())
+        assertTrue(viewModel.uiState.isFinished)
+    }
+
+    @Test
+    fun newScript_delete_doesNothing() = runTest {
+        val viewModel = createViewModel(scriptId = null)
+
+        viewModel.delete()
+        advanceUntilIdle()
+
+        assertEquals(listOf(existingScript), repository.currentScripts)
+        assertFalse(viewModel.uiState.isFinished)
+    }
+
+    @Test
     fun missingScript_finishesInsteadOfShowingAnEmptyEditor() = runTest {
         val viewModel = createViewModel(scriptId = 404)
 

@@ -79,6 +79,14 @@ class ScriptEditorViewModel @AssistedInject constructor(
         }
     }
 
+    fun delete() {
+        val id = scriptId ?: return
+        viewModelScope.launch {
+            scriptRepository.deleteScript(id)
+            uiState = uiState.copy(isFinished = true)
+        }
+    }
+
     private fun loadScript(id: Long) {
         viewModelScope.launch {
             val script = scriptRepository.getScript(id)
