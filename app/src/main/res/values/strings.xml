@@ -9,6 +9,9 @@
     <string name="script_untitled">Sem título</string>
     <string name="script_updated_at">Atualizado em %1$s</string>
     <string name="scripts_new">Novo roteiro</string>
+    <string name="scripts_start_teleprompter">Iniciar teleprompter</string>
+    <string name="overlay_permission_dialog_title">Permissão necessária</string>
+    <string name="overlay_permission_dialog_message">Para mostrar o texto por cima do app de câmera, permita que o Teleprompter seja exibido sobre outros apps.</string>
 
     <!-- Editor de roteiro -->
     <string name="editor_title_new">Novo roteiro</string>

@@ -4,10 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floatingteleprompter.data.repository.ScriptRepository
 import com.floatingteleprompter.domain.model.Script
+import com.floatingteleprompter.overlay.TeleprompterLauncher
+import com.floatingteleprompter.permissions.AppPermissions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -27,6 +31,8 @@ data class ScriptListItem(
 @HiltViewModel
 class ScriptListViewModel @Inject constructor(
     scriptRepository: ScriptRepository,
+    private val appPermissions: AppPermissions,
+    private val teleprompterLauncher: TeleprompterLauncher,
 ) : ViewModel() {
 
     val uiState: StateFlow<ScriptListUiState> = scriptRepository.observeScripts()
@@ -36,6 +42,23 @@ class ScriptListViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
             initialValue = ScriptListUiState.Loading,
         )
+
+    private val _showOverlayPermissionDialog = MutableStateFlow(false)
+
+    /** True after trying to start the teleprompter without the overlay permission (e.g. revoked later). */
+    val showOverlayPermissionDialog: StateFlow<Boolean> = _showOverlayPermissionDialog.asStateFlow()
+
+    fun startTeleprompter(scriptId: Long) {
+        if (appPermissions.canDrawOverlays()) {
+            teleprompterLauncher.start(scriptId)
+        } else {
+            _showOverlayPermissionDialog.value = true
+        }
+    }
+
+    fun dismissOverlayPermissionDialog() {
+        _showOverlayPermissionDialog.value = false
+    }
 }
 
 internal const val PREVIEW_MAX_LENGTH = 160
