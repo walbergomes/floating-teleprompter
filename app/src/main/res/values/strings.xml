@@ -41,6 +41,7 @@
 
     <!-- Janela flutuante e notificação -->
     <string name="overlay_close">Fechar teleprompter</string>
+    <string name="overlay_restart">Voltar ao início</string>
     <string name="notification_channel_name">Teleprompter em uso</string>
     <string name="notification_channel_description">Exibida enquanto o texto está flutuando sobre outros apps.</string>
     <string name="notification_title">Teleprompter ativo</string>
@@ -54,4 +55,6 @@
     <string name="action_open_settings">Abrir configurações</string>
     <string name="action_continue">Continuar</string>
     <string name="action_close">Fechar</string>
+    <string name="action_play">Iniciar</string>
+    <string name="action_pause">Pausar</string>
 </resources>

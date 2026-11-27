@@ -89,6 +89,6 @@ class OverlayWindowManager(private val context: Context) {
 
     private companion object {
         const val TAG = "OverlayWindowManager"
-        const val DEFAULT_HEIGHT_DP = 180
+        const val DEFAULT_HEIGHT_DP = 200
     }
 }
