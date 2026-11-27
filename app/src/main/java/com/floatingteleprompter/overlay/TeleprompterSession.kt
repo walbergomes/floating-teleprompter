@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 class TeleprompterSession(
     private val scriptRepository: ScriptRepository,
     private val readingPreferencesRepository: ReadingPreferencesRepository,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
 
     private val engine = ScrollEngine(ReadingPreferences.DEFAULT_SCROLL_SPEED_DP_PER_SECOND)
@@ -41,7 +41,12 @@ class TeleprompterSession(
         }
     }
 
-    /** Shows [scriptId] from the top, waiting for play. Returns false if the script no longer exists. */
+    /**
+     * Shows [scriptId] from the top, waiting for play. Returns false if the script no longer exists.
+     *
+     * The stored speed is read only here: during the session the engine owns the speed, so the round trip of
+     * our own writes through the preferences can't undo quick taps on the speed buttons.
+     */
     suspend fun load(scriptId: Long): Boolean {
         val script = scriptRepository.getScript(scriptId) ?: return false
         val preferences = readingPreferencesRepository.readingPreferences.first()
@@ -59,4 +64,20 @@ class TeleprompterSession(
     fun onFrame(frameTimeNanos: Long) = engine.onFrame(frameTimeNanos)
 
     fun setMaxOffset(maxOffsetDp: Float) = engine.setMaxOffset(maxOffsetDp)
+
+    /** Speed changes apply immediately and are remembered for the next session. */
+    fun increaseSpeed() {
+        engine.increaseSpeed()
+        saveSpeed()
+    }
+
+    fun decreaseSpeed() {
+        engine.decreaseSpeed()
+        saveSpeed()
+    }
+
+    private fun saveSpeed() {
+        val speed = engine.state.value.speedDpPerSecond
+        scope.launch { readingPreferencesRepository.setScrollSpeed(speed) }
+    }
 }

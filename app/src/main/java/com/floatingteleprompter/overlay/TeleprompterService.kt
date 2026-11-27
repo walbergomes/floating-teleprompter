@@ -97,6 +97,8 @@ class TeleprompterService : LifecycleService() {
                 onMaxOffsetChange = session::setMaxOffset,
                 onTogglePlayPause = session::togglePlayPause,
                 onRestart = session::restart,
+                onSpeedDown = session::decreaseSpeed,
+                onSpeedUp = session::increaseSpeed,
                 onClose = ::stopSelf,
             )
         }
