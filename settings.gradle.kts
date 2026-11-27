@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FloatingTeleprompter"
+include(":app")
