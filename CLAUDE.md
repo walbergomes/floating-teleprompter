@@ -176,14 +176,15 @@ Entregue em 9 etapas (um branch/PR por etapa) e validada no Galaxy S23.
 - Foreground Service com notificação e ações.
 - Preferências de leitura persistidas, com tela de configurações (prévia ao vivo, status das permissões, restaurar posição da janela).
 
-### Fase 1.5 — UI/UX (estilo Estúdio)
+### Fase 1.5 — UI/UX (estilo Estúdio) ✅ concluída
 Mockups: canvas "Teleprompter UI/UX" (direção A · Estúdio escolhida para todas as telas). Sempre escuro, cores Material You.
 - **Linha de leitura** a ~1/3 da altura do texto: o texto começa nela (folga acima), toda linha leva o mesmo tempo para sumir depois de lida e a rolagem para com a última linha nela. Texto já lido e o próximo ficam esmaecidos.
 - **Modo ajustar** (botão ⤢): botão de mover no canto inferior esquerdo e de redimensionar no direito (o canto acompanha o dedo; largura sempre centralizada), mais Restaurar/Pronto. **Nenhuma alça perto das bordas da tela**: lá o Android captura o gesto de voltar e o usuário sai do app de câmera. Área das alças excluída dos gestos do sistema como segurança. A posição é salva ao soltar uma alça e no Pronto.
 - Janela: barra de progresso, play em destaque, velocidade como **multiplicador** (1,0× = 30 dp/s, passos de 0,1×), tocar no texto pausa/retoma, controles somem 2 s depois do play, vibração nos botões.
 - Telas: lista em linhas (sem cartões) com duração estimada (~150 palavras/min) e busca; editor sem bordas com palavras/duração e botão Iniciar; configurações na mesma linguagem.
 
-### Fase 2
+### Fase 2 ✅ concluída
+Entregue em 3 etapas (espelhar, importar, marcadores e pausas) e validada no Galaxy S23.
 - **Espelhar texto** (teleprompter físico com vidro): interruptor nas configurações; espelha o texto e a contagem da janela (os controles não).
 - **Importar roteiro**: menu "Importar" na lista (colar da área de transferência, arquivo .txt) e "Compartilhar" de outros apps (texto ou arquivo). Cria o roteiro e abre no editor. Título: assunto compartilhado, nome do arquivo ou primeira linha. Arquivos UTF-8 (com ou sem BOM) ou Windows-1252; limite de 1 MB.
 - **Marcadores e pausas** (texto entre colchetes):
