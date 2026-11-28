@@ -1,6 +1,8 @@
 package com.floatingteleprompter.di
 
+import com.floatingteleprompter.data.repository.DataStoreOverlayBoundsRepository
 import com.floatingteleprompter.data.repository.DataStoreReadingPreferencesRepository
+import com.floatingteleprompter.data.repository.OverlayBoundsRepository
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.RoomScriptRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
@@ -20,4 +22,7 @@ abstract class RepositoryModule {
     abstract fun bindReadingPreferencesRepository(
         impl: DataStoreReadingPreferencesRepository,
     ): ReadingPreferencesRepository
+
+    @Binds
+    abstract fun bindOverlayBoundsRepository(impl: DataStoreOverlayBoundsRepository): OverlayBoundsRepository
 }

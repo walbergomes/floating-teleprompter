@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.floatingteleprompter.data.prefs.OverlayBoundsKeys
 import com.floatingteleprompter.data.prefs.ReadingPreferencesKeys
 import dagger.Module
 import dagger.Provides
@@ -23,5 +24,13 @@ object DataStoreModule {
     fun provideReadingPreferencesDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(
             produceFile = { context.preferencesDataStoreFile(ReadingPreferencesKeys.FILE_NAME) },
+        )
+
+    @Provides
+    @Singleton
+    @OverlayWindowDataStore
+    fun provideOverlayWindowDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create(
+            produceFile = { context.preferencesDataStoreFile(OverlayBoundsKeys.FILE_NAME) },
         )
 }
