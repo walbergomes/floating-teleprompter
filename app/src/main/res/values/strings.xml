@@ -43,6 +43,7 @@
     <string name="overlay_close">Fechar teleprompter</string>
     <string name="overlay_restart">Voltar ao início</string>
     <string name="overlay_adjust">Ajustar janela</string>
+    <string name="overlay_tap_to_toggle">Pausar ou retomar</string>
     <string name="overlay_adjust_hint">Arraste a janela para mover</string>
     <string name="overlay_adjust_resize">Redimensionar: para cima e para baixo muda a altura, para os lados muda a largura</string>
     <string name="overlay_speed_down">Diminuir velocidade</string>
