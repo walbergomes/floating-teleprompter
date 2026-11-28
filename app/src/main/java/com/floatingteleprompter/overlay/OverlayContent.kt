@@ -165,10 +165,18 @@ fun OverlayContent(
                 preferences = state.preferences,
                 offsetDp = { scrollState.value.offsetDp },
                 onMaxOffsetChange = onMaxOffsetChange,
-                modifier = Modifier.fillMaxSize(),
+                // Only the reading content is mirrored; the controls are tapped directly on the phone.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .mirroredIf(state.preferences.mirrored),
             )
             if (countdown > 0) {
-                Countdown(seconds = countdown, modifier = Modifier.fillMaxSize())
+                Countdown(
+                    seconds = countdown,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .mirroredIf(state.preferences.mirrored),
+                )
             }
             if (adjusting) {
                 AdjustActions(

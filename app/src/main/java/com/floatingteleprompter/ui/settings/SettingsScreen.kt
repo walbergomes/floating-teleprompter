@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -55,6 +57,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floatingteleprompter.R
 import com.floatingteleprompter.domain.model.ReadingPreferences
+import com.floatingteleprompter.overlay.mirroredIf
 import com.floatingteleprompter.overlay.teleprompterBackground
 import com.floatingteleprompter.overlay.teleprompterTextStyle
 import com.floatingteleprompter.permissions.openNotificationSettings
@@ -93,6 +96,7 @@ fun SettingsScreen(
         onCountdownChange = viewModel::onCountdownChange,
         onEditFinished = viewModel::onEditFinished,
         onTextColorSelected = viewModel::onTextColorSelected,
+        onMirroredChange = viewModel::onMirroredChange,
         onOpenOverlaySettings = { context.openOverlayPermissionSettings() },
         onOpenNotificationSettings = { context.openNotificationSettings() },
         onResetWindowPosition = viewModel::onResetWindowPosition,
@@ -110,6 +114,7 @@ fun SettingsContent(
     onCountdownChange: (Int) -> Unit,
     onEditFinished: () -> Unit,
     onTextColorSelected: (Int) -> Unit,
+    onMirroredChange: (Boolean) -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onResetWindowPosition: () -> Unit,
@@ -203,6 +208,13 @@ fun SettingsContent(
                 onValueChangeFinished = onEditFinished,
             )
 
+            SwitchSetting(
+                title = stringResource(R.string.settings_mirrored),
+                supportingText = stringResource(R.string.settings_mirrored_hint),
+                checked = preferences.mirrored,
+                onCheckedChange = onMirroredChange,
+            )
+
             SectionDivider()
             SectionTitle(stringResource(R.string.settings_section_permissions))
             Text(
@@ -281,6 +293,32 @@ private fun SettingsHeader(onBack: () -> Unit) {
 }
 
 @Composable
+private fun SwitchSetting(
+    title: String,
+    supportingText: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // The whole row toggles; the switch only shows the state.
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
 private fun SectionDivider() {
     HorizontalDivider(
         color = MaterialTheme.colorScheme.outlineVariant,
@@ -312,6 +350,7 @@ private fun ReadingPreview(preferences: ReadingPreferences) {
             style = preferences.teleprompterTextStyle(),
             modifier = Modifier
                 .fillMaxSize()
+                .mirroredIf(preferences.mirrored)
                 .padding(12.dp)
                 .background(preferences.teleprompterBackground(), RoundedCornerShape(12.dp))
                 .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -429,6 +468,7 @@ private fun SettingsPreview() {
             onCountdownChange = {},
             onEditFinished = {},
             onTextColorSelected = {},
+            onMirroredChange = {},
             onOpenOverlaySettings = {},
             onOpenNotificationSettings = {},
             onResetWindowPosition = {},
