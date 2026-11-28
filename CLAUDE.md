@@ -168,15 +168,16 @@ Posição/tamanho do overlay (DataStore separado, arquivo `overlay_window`):
 
 ## 8. Fases
 
-### Fase 1 — MVP
+### Fase 1 — MVP ✅ concluída
+Entregue em 9 etapas (um branch/PR por etapa) e validada no Galaxy S23.
 - CRUD de roteiros (Room).
 - Onboarding com permissão de overlay e de notificações.
 - Overlay com texto rolando, play/pause, velocidade, arrastar e redimensionar.
 - Foreground Service com notificação e ações.
-- Preferências de leitura persistidas.
+- Preferências de leitura persistidas, com tela de configurações (prévia ao vivo, status das permissões, restaurar posição da janela).
 
 ### Fase 2
-- Espelhamento do texto (para teleprompter físico com vidro/espelho).
+- Espelhamento do texto (para teleprompter físico com vidro/espelho). A preferência `mirrored` já existe no DataStore; falta expor nas configurações e aplicar no overlay.
 - Importar roteiro (.txt, colar da área de transferência, compartilhar para o app).
 - Marcadores e pausas no texto.
 
