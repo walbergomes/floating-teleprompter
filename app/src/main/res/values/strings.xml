@@ -51,6 +51,26 @@
     <string name="notification_channel_description">Exibida enquanto o texto está flutuando sobre outros apps.</string>
     <string name="notification_title">Teleprompter ativo</string>
 
+    <!-- Configurações -->
+    <string name="settings_title">Configurações</string>
+    <string name="settings_section_reading">Leitura</string>
+    <string name="settings_preview_text">Este é um exemplo de como o seu roteiro vai aparecer na janela flutuante, por cima da câmera.</string>
+    <string name="settings_font_size">Tamanho da fonte</string>
+    <string name="settings_font_size_value">%1$d sp</string>
+    <string name="settings_speed">Velocidade inicial</string>
+    <string name="settings_speed_hint">Usada ao abrir o teleprompter. Durante a gravação, ajuste com − e + na janela.</string>
+    <string name="settings_text_color">Cor do texto</string>
+    <string name="settings_background_opacity">Opacidade do fundo</string>
+    <string name="settings_percent_value">%1$d%%</string>
+    <string name="settings_countdown">Contagem regressiva</string>
+    <string name="settings_countdown_value">%1$d s</string>
+    <string name="settings_countdown_off">Desligada</string>
+    <string name="color_white">Branco</string>
+    <string name="color_yellow">Amarelo</string>
+    <string name="color_green">Verde</string>
+    <string name="color_blue">Azul</string>
+    <string name="color_orange">Laranja</string>
+
     <!-- Ações comuns -->
     <string name="action_back">Voltar</string>
     <string name="action_save">Salvar</string>

@@ -16,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import com.floatingteleprompter.ui.theme.TeleprompterTheme
 fun ScriptListScreen(
     onNewScriptClick: () -> Unit,
     onScriptClick: (scriptId: Long) -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ScriptListViewModel = hiltViewModel(),
 ) {
@@ -55,6 +57,7 @@ fun ScriptListScreen(
         onNewScriptClick = onNewScriptClick,
         onScriptClick = onScriptClick,
         onStartTeleprompterClick = viewModel::startTeleprompter,
+        onSettingsClick = onSettingsClick,
         modifier = modifier,
     )
 
@@ -76,12 +79,23 @@ fun ScriptListContent(
     onNewScriptClick: () -> Unit,
     onScriptClick: (scriptId: Long) -> Unit,
     onStartTeleprompterClick: (scriptId: Long) -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.scripts_title)) })
+            TopAppBar(
+                title = { Text(stringResource(R.string.scripts_title)) },
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_settings),
+                            contentDescription = stringResource(R.string.settings_title),
+                        )
+                    }
+                },
+            )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -256,6 +270,7 @@ private fun ScriptListEmptyPreview() {
             onNewScriptClick = {},
             onScriptClick = {},
             onStartTeleprompterClick = {},
+            onSettingsClick = {},
         )
     }
 }
@@ -274,6 +289,7 @@ private fun ScriptListPreview() {
             onNewScriptClick = {},
             onScriptClick = {},
             onStartTeleprompterClick = {},
+            onSettingsClick = {},
         )
     }
 }

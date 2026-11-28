@@ -53,6 +53,18 @@ class DataStoreReadingPreferencesRepository @Inject constructor(
         dataStore.edit { it[Keys.COUNTDOWN_SECONDS] = seconds.coerceIn(COUNTDOWN_SECONDS_RANGE) }
     }
 
+    override suspend fun save(preferences: ReadingPreferences) {
+        dataStore.edit {
+            it[Keys.FONT_SIZE_SP] = preferences.fontSizeSp.coerceIn(FONT_SIZE_SP_RANGE)
+            it[Keys.SCROLL_SPEED_DP_PER_SECOND] =
+                preferences.scrollSpeedDpPerSecond.coerceIn(SCROLL_SPEED_DP_PER_SECOND_RANGE)
+            it[Keys.TEXT_COLOR_ARGB] = preferences.textColorArgb
+            it[Keys.BACKGROUND_OPACITY] = preferences.backgroundOpacity.coerceIn(BACKGROUND_OPACITY_RANGE)
+            it[Keys.MIRRORED] = preferences.mirrored
+            it[Keys.COUNTDOWN_SECONDS] = preferences.countdownSeconds.coerceIn(COUNTDOWN_SECONDS_RANGE)
+        }
+    }
+
     // Stored values are clamped on read too, so narrowing a range in a future version stays safe.
     private fun Preferences.toReadingPreferences(): ReadingPreferences {
         val defaults = ReadingPreferences()

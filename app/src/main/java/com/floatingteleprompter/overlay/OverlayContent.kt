@@ -58,8 +58,6 @@ data class OverlayUiState(
     val preferences: ReadingPreferences,
 )
 
-private const val LINE_HEIGHT_MULTIPLIER = 1.3f
-
 @Composable
 fun OverlayContent(
     state: OverlayUiState,
@@ -95,7 +93,7 @@ fun OverlayContent(
         modifier = modifier
             .fillMaxSize()
             .background(
-                color = Color.Black.copy(alpha = state.preferences.backgroundOpacity),
+                color = state.preferences.teleprompterBackground(),
                 shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
             ),
     ) {
@@ -142,9 +140,7 @@ private fun ScrollingText(
     Box(modifier = modifier.clipToBounds()) {
         Text(
             text = text,
-            color = Color(preferences.textColorArgb),
-            fontSize = preferences.fontSizeSp.sp,
-            lineHeight = (preferences.fontSizeSp * LINE_HEIGHT_MULTIPLIER).sp,
+            style = preferences.teleprompterTextStyle(),
             onTextLayout = { layout ->
                 // The reader's eyes stay at the top of the window (next to the camera), so the text can
                 // scroll until its last line reaches the top.

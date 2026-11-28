@@ -21,4 +21,7 @@ interface ReadingPreferencesRepository {
     suspend fun setMirrored(mirrored: Boolean)
 
     suspend fun setCountdownSeconds(seconds: Int)
+
+    /** Saves every preference in a single write (clamped like the individual setters). */
+    suspend fun save(preferences: ReadingPreferences)
 }
