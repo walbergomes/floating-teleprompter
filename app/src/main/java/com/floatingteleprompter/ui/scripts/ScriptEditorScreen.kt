@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.floatingteleprompter.R
+import com.floatingteleprompter.domain.model.TeleprompterMode
 import com.floatingteleprompter.permissions.openOverlayPermissionSettings
 import com.floatingteleprompter.ui.format.estimatedDuration
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
@@ -88,8 +89,8 @@ fun ScriptEditorScreen(
         onSave = viewModel::save,
         onStart = { mode ->
             when (mode) {
-                StartMode.FloatingWindow -> viewModel.startTeleprompter()
-                StartMode.FullScreen -> viewModel.startFullScreen()
+                TeleprompterMode.FloatingWindow -> viewModel.startTeleprompter()
+                TeleprompterMode.FullScreen -> viewModel.startFullScreen()
             }
         },
         onDelete = viewModel::delete,
@@ -127,7 +128,7 @@ fun ScriptEditorContent(
     onContentChange: (TextFieldValue) -> Unit,
     onInsertMarker: (EditorMarker) -> Unit,
     onSave: () -> Unit,
-    onStart: (StartMode) -> Unit,
+    onStart: (TeleprompterMode) -> Unit,
     onDelete: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,

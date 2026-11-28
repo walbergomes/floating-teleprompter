@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floatingteleprompter.R
+import com.floatingteleprompter.domain.model.TeleprompterMode
 import com.floatingteleprompter.importing.ImportResult
 import com.floatingteleprompter.permissions.openOverlayPermissionSettings
 import com.floatingteleprompter.ui.format.estimatedDuration
@@ -104,8 +105,8 @@ fun ScriptListScreen(
         onScriptClick = onScriptClick,
         onStartTeleprompter = { scriptId, mode ->
             when (mode) {
-                StartMode.FloatingWindow -> viewModel.startTeleprompter(scriptId)
-                StartMode.FullScreen -> onStartFullScreen(scriptId)
+                TeleprompterMode.FloatingWindow -> viewModel.startTeleprompter(scriptId)
+                TeleprompterMode.FullScreen -> onStartFullScreen(scriptId)
             }
         },
         onSettingsClick = onSettingsClick,
@@ -132,7 +133,7 @@ fun ScriptListContent(
     uiState: ScriptListUiState,
     onNewScriptClick: () -> Unit,
     onScriptClick: (scriptId: Long) -> Unit,
-    onStartTeleprompter: (scriptId: Long, mode: StartMode) -> Unit,
+    onStartTeleprompter: (scriptId: Long, mode: TeleprompterMode) -> Unit,
     onSettingsClick: () -> Unit,
     onQueryChange: (String) -> Unit,
     onImportClipboard: () -> Unit,
