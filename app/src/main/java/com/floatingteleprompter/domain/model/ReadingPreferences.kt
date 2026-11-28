@@ -1,13 +1,17 @@
 package com.floatingteleprompter.domain.model
 
 /**
- * How the script is displayed and scrolled in the overlay.
+ * How the script is displayed and scrolled. The floating window and the full screen share most of it; the full
+ * screen, read from farther away, has its own font size, speed and orientation.
  *
  * @property scrollSpeedDpPerSecond scroll speed in dp per second, so it looks the same on any screen density.
  * @property textColorArgb text color as a packed ARGB int (same format as `android.graphics.Color`).
  * @property backgroundOpacity overlay background alpha, from 0 (transparent) to 1 (opaque).
  * @property mirrored flips the text horizontally, for use with a physical beam-splitter glass.
  * @property countdownSeconds countdown shown before scrolling starts; 0 disables it.
+ * @property fullScreenFontSizeSp font size in the full-screen mode.
+ * @property fullScreenScrollSpeedDpPerSecond scroll speed in the full-screen mode (bigger text needs its own).
+ * @property fullScreenOrientation orientation of the full-screen mode.
  */
 data class ReadingPreferences(
     val fontSizeSp: Int = DEFAULT_FONT_SIZE_SP,
@@ -16,6 +20,9 @@ data class ReadingPreferences(
     val backgroundOpacity: Float = DEFAULT_BACKGROUND_OPACITY,
     val mirrored: Boolean = false,
     val countdownSeconds: Int = DEFAULT_COUNTDOWN_SECONDS,
+    val fullScreenFontSizeSp: Int = DEFAULT_FULL_SCREEN_FONT_SIZE_SP,
+    val fullScreenScrollSpeedDpPerSecond: Float = DEFAULT_FULL_SCREEN_SCROLL_SPEED_DP_PER_SECOND,
+    val fullScreenOrientation: FullScreenOrientation = FullScreenOrientation.Auto,
 ) {
     companion object {
         val FONT_SIZE_SP_RANGE = 14..72
@@ -32,5 +39,13 @@ data class ReadingPreferences(
 
         val COUNTDOWN_SECONDS_RANGE = 0..10
         const val DEFAULT_COUNTDOWN_SECONDS = 3
+
+        /** The full screen is read from 1–2 m away, often through a teleprompter glass. */
+        val FULL_SCREEN_FONT_SIZE_SP_RANGE = 28..120
+        const val DEFAULT_FULL_SCREEN_FONT_SIZE_SP = 56
+        const val FULL_SCREEN_FONT_SIZE_STEP_SP = 4
+
+        /** Same range as [SCROLL_SPEED_DP_PER_SECOND_RANGE]; faster by default, as the lines are taller. */
+        const val DEFAULT_FULL_SCREEN_SCROLL_SPEED_DP_PER_SECOND = 45f
     }
 }
