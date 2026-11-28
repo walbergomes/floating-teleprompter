@@ -42,12 +42,19 @@ class OverlayGeometry(
     fun move(rect: WindowRect, dx: Float, dy: Float, safeArea: WindowRect): WindowRect =
         fit(rect.copy(x = rect.x + dx, y = rect.y + dy), safeArea)
 
-    /** Resizes from the bottom-right corner: the top-left corner stays where it is. */
-    fun resize(rect: WindowRect, dWidth: Float, dHeight: Float, safeArea: WindowRect): WindowRect {
-        val maxWidth = safeArea.right - rect.x
+    /**
+     * Resizes keeping the top edge and the horizontal center in place: the width grows or shrinks on both
+     * sides (so a window centered under the camera stays centered), the height towards the bottom.
+     */
+    fun resizeCentered(rect: WindowRect, dWidth: Float, dHeight: Float, safeArea: WindowRect): WindowRect {
+        val centerX = rect.x + rect.width / 2
+        val maxWidth = 2 * minOf(centerX - safeArea.x, safeArea.right - centerX)
         val maxHeight = safeArea.bottom - rect.y
-        return rect.copy(
-            width = (rect.width + dWidth).coerceIn(minOf(minWidth, maxWidth), maxWidth),
+        val width = (rect.width + dWidth).coerceIn(minOf(minWidth, maxWidth), maxWidth)
+        return WindowRect(
+            x = centerX - width / 2,
+            y = rect.y,
+            width = width,
             height = (rect.height + dHeight).coerceIn(minOf(minHeight, maxHeight), maxHeight),
         )
     }

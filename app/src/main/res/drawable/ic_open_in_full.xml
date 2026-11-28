@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bottom-right corner grip: a triangle of dots pointing at the corner being dragged. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -7,5 +6,5 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FF000000"
-        android:pathData="M20,22h2v-2h-2zM20,18h2v-2h-2zM16,22h2v-2h-2zM16,18h2v-2h-2zM12,22h2v-2h-2zM20,14h2v-2h-2z" />
+        android:pathData="M21,11V3h-8l3.29,3.29l-10,10L3,13v8h8l-3.29,-3.29l10,-10L21,11z" />
 </vector>
