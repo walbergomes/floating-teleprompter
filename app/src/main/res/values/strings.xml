@@ -27,10 +27,13 @@
     <string name="overlay_permission_dialog_message">Para mostrar o texto por cima do app de câmera, permita que o Teleprompter seja exibido sobre outros apps.</string>
 
     <!-- Editor de roteiro -->
-    <string name="editor_title_new">Novo roteiro</string>
-    <string name="editor_title_edit">Editar roteiro</string>
     <string name="editor_field_title">Título</string>
-    <string name="editor_field_content">Texto do roteiro</string>
+    <string name="editor_start">Iniciar</string>
+    <plurals name="editor_word_count">
+        <item quantity="one">%d palavra</item>
+        <item quantity="many">%d palavras</item>
+        <item quantity="other">%d palavras</item>
+    </plurals>
     <string name="editor_content_placeholder">Digite ou cole aqui o texto que você vai ler durante a gravação.</string>
     <string name="dialog_discard_title">Descartar alterações?</string>
     <string name="dialog_discard_message">As alterações feitas neste roteiro ainda não foram salvas.</string>
