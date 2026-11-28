@@ -2,7 +2,9 @@ package com.floatingteleprompter.ui.scripts
 
 import androidx.lifecycle.SavedStateHandle
 import com.floatingteleprompter.domain.model.Script
+import com.floatingteleprompter.testing.FakeAppPermissions
 import com.floatingteleprompter.testing.FakeScriptRepository
+import com.floatingteleprompter.testing.FakeTeleprompterLauncher
 import com.floatingteleprompter.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -28,11 +30,13 @@ class ScriptEditorViewModelTest {
         updatedAt = 100,
     )
     private val repository = FakeScriptRepository(listOf(existingScript))
+    private val permissions = FakeAppPermissions(overlayGranted = true)
+    private val launcher = FakeTeleprompterLauncher()
 
     private fun createViewModel(
         scriptId: Long?,
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
-    ) = ScriptEditorViewModel(scriptId, repository, savedStateHandle)
+    ) = ScriptEditorViewModel(scriptId, repository, savedStateHandle, permissions, launcher)
 
     // New script
 
@@ -154,6 +158,89 @@ class ScriptEditorViewModelTest {
 
         assertEquals(listOf(existingScript), repository.currentScripts)
         assertFalse(viewModel.uiState.isFinished)
+    }
+
+    // Start the teleprompter from the editor
+
+    @Test
+    fun start_newScript_savesItOnceAndKeepsEditingIt() = runTest {
+        val viewModel = createViewModel(scriptId = null)
+        viewModel.onTitleChange("Novo")
+        viewModel.onContentChange("Texto para ler")
+
+        viewModel.startTeleprompter()
+        advanceUntilIdle()
+        viewModel.startTeleprompter()
+        advanceUntilIdle()
+
+        val created = repository.currentScripts.single { it.id != existingScript.id }
+        assertEquals("Texto para ler", created.content)
+        assertEquals(listOf(created.id, created.id), launcher.startedScriptIds)
+        assertFalse(viewModel.uiState.isNewScript)
+        assertFalse(viewModel.uiState.hasUnsavedChanges)
+        assertFalse(viewModel.uiState.isFinished)
+    }
+
+    @Test
+    fun start_existingScriptWithChanges_savesThemFirst() = runTest {
+        val viewModel = createViewModel(scriptId = existingScript.id)
+        advanceUntilIdle()
+        viewModel.onContentChange("Versão nova")
+
+        viewModel.startTeleprompter()
+        advanceUntilIdle()
+
+        assertEquals("Versão nova", repository.currentScripts.single().content)
+        assertEquals(listOf(existingScript.id), launcher.startedScriptIds)
+    }
+
+    @Test
+    fun start_withoutOverlayPermission_asksForItInstead() = runTest {
+        permissions.overlayGranted = false
+        val viewModel = createViewModel(scriptId = existingScript.id)
+        advanceUntilIdle()
+
+        viewModel.startTeleprompter()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.showOverlayPermissionDialog)
+        assertTrue(launcher.startedScriptIds.isEmpty())
+        viewModel.dismissOverlayPermissionDialog()
+        assertFalse(viewModel.uiState.showOverlayPermissionDialog)
+    }
+
+    @Test
+    fun start_isDisabledWithoutText() {
+        val viewModel = createViewModel(scriptId = null)
+        viewModel.onTitleChange("Só o título")
+
+        assertFalse(viewModel.uiState.canStart)
+    }
+
+    @Test
+    fun wordCountAndDuration_followTheText() {
+        val viewModel = createViewModel(scriptId = null)
+
+        viewModel.onContentChange(List(150) { "palavra" }.joinToString(" "))
+
+        assertEquals(150, viewModel.uiState.wordCount)
+        assertEquals(60, viewModel.uiState.estimatedSeconds)
+    }
+
+    @Test
+    fun scriptCreatedByStart_isEditedAgainAfterProcessDeath() = runTest {
+        val savedStateHandle = SavedStateHandle()
+        val viewModel = createViewModel(scriptId = null, savedStateHandle = savedStateHandle)
+        viewModel.onContentChange("Texto")
+        viewModel.startTeleprompter()
+        advanceUntilIdle()
+
+        // The route still says "new script", but the restored editor must not create a second one.
+        val restored = createViewModel(scriptId = null, savedStateHandle = savedStateHandle)
+        advanceUntilIdle()
+
+        assertFalse(restored.uiState.isNewScript)
+        assertEquals(2, repository.currentScripts.size)
     }
 
     // Drafts (process death)

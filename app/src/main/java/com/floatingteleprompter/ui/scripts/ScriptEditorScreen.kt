@@ -3,21 +3,27 @@ package com.floatingteleprompter.ui.scripts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,17 +31,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.floatingteleprompter.R
+import com.floatingteleprompter.permissions.openOverlayPermissionSettings
+import com.floatingteleprompter.ui.format.estimatedDuration
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
 
 @Composable
@@ -47,6 +61,7 @@ fun ScriptEditorScreen(
         creationCallback = { factory -> factory.create(scriptId) },
     )
     val uiState = viewModel.uiState
+    val context = LocalContext.current
 
     LaunchedEffect(uiState.isFinished) {
         if (uiState.isFinished) onClose()
@@ -57,18 +72,42 @@ fun ScriptEditorScreen(
         onTitleChange = viewModel::onTitleChange,
         onContentChange = viewModel::onContentChange,
         onSave = viewModel::save,
+        onStart = viewModel::startTeleprompter,
         onDelete = viewModel::delete,
         onClose = onClose,
     )
+
+    if (uiState.showOverlayPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissOverlayPermissionDialog,
+            title = { Text(stringResource(R.string.overlay_permission_dialog_title)) },
+            text = { Text(stringResource(R.string.overlay_permission_dialog_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.dismissOverlayPermissionDialog()
+                        context.openOverlayPermissionSettings()
+                    },
+                ) {
+                    Text(stringResource(R.string.action_open_settings))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissOverlayPermissionDialog) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScriptEditorContent(
     uiState: ScriptEditorUiState,
     onTitleChange: (String) -> Unit,
     onContentChange: (String) -> Unit,
     onSave: () -> Unit,
+    onStart: () -> Unit,
     onDelete: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -83,127 +122,181 @@ fun ScriptEditorContent(
     }
 
     if (showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardDialog = false },
-            title = { Text(stringResource(R.string.dialog_discard_title)) },
-            text = { Text(stringResource(R.string.dialog_discard_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardDialog = false
-                        onClose()
-                    },
-                ) {
-                    Text(stringResource(R.string.dialog_discard_confirm))
-                }
+        ConfirmDialog(
+            title = stringResource(R.string.dialog_discard_title),
+            message = stringResource(R.string.dialog_discard_message),
+            confirmLabel = stringResource(R.string.dialog_discard_confirm),
+            dismissLabel = stringResource(R.string.dialog_discard_dismiss),
+            onConfirm = {
+                showDiscardDialog = false
+                onClose()
             },
-            dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) {
-                    Text(stringResource(R.string.dialog_discard_dismiss))
-                }
-            },
+            onDismiss = { showDiscardDialog = false },
         )
     }
-
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.dialog_delete_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                        onDelete()
-                    },
-                ) {
-                    Text(stringResource(R.string.action_delete))
-                }
+        ConfirmDialog(
+            title = stringResource(R.string.dialog_delete_title),
+            message = stringResource(R.string.dialog_delete_message),
+            confirmLabel = stringResource(R.string.action_delete),
+            dismissLabel = stringResource(R.string.action_cancel),
+            onConfirm = {
+                showDeleteDialog = false
+                onDelete()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { showDeleteDialog = false },
         )
     }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            if (uiState.isNewScript) R.string.editor_title_new else R.string.editor_title_edit,
-                        ),
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = requestClose) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-                actions = {
-                    if (!uiState.isNewScript && !uiState.isLoading) {
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_delete),
-                                contentDescription = stringResource(R.string.action_delete),
-                            )
-                        }
-                    }
-                    TextButton(onClick = onSave, enabled = uiState.canSave) {
-                        Text(stringResource(R.string.action_save))
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
-        if (uiState.isLoading) return@Scaffold
-
-        val titleFocusRequester = remember { FocusRequester() }
-        if (uiState.isNewScript) {
-            LaunchedEffect(Unit) { titleFocusRequester.requestFocus() }
-        }
-
+    Surface(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding()
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
-            OutlinedTextField(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 8.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = requestClose) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.action_back),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (!uiState.isNewScript && !uiState.isLoading) {
+                    IconButton(onClick = { showDeleteDialog = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_delete),
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                TextButton(onClick = onSave, enabled = uiState.canSave) {
+                    Text(stringResource(R.string.action_save))
+                }
+            }
+
+            if (uiState.isLoading) return@Column
+
+            val titleFocusRequester = remember { FocusRequester() }
+            if (uiState.isNewScript) {
+                LaunchedEffect(Unit) { titleFocusRequester.requestFocus() }
+            }
+            BorderlessField(
                 value = uiState.title,
                 onValueChange = onTitleChange,
-                label = { Text(stringResource(R.string.editor_field_title)) },
+                placeholder = stringResource(R.string.editor_field_title),
+                textStyle = MaterialTheme.typography.headlineMedium,
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Next,
-                ),
+                imeAction = ImeAction.Next,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(titleFocusRequester),
             )
-            OutlinedTextField(
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            BorderlessField(
                 value = uiState.content,
                 onValueChange = onContentChange,
-                label = { Text(stringResource(R.string.editor_field_content)) },
-                placeholder = { Text(stringResource(R.string.editor_content_placeholder)) },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                placeholder = stringResource(R.string.editor_content_placeholder),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 30.sp),
+                singleLine = false,
+                imeAction = ImeAction.Default,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
             )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (uiState.wordCount == 0) {
+                        ""
+                    } else {
+                        pluralStringResource(R.plurals.editor_word_count, uiState.wordCount, uiState.wordCount) +
+                            " · " + estimatedDuration(uiState.estimatedSeconds)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = onStart, enabled = uiState.canStart) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_play),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.editor_start))
+                }
+            }
         }
     }
+}
+
+/** Text field without box or underline: the text itself is the focus, as in the Estúdio style. */
+@Composable
+private fun BorderlessField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    textStyle: TextStyle,
+    singleLine: Boolean,
+    imeAction: ImeAction,
+    modifier: Modifier = Modifier,
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder, style = textStyle) },
+        textStyle = textStyle,
+        singleLine = singleLine,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            imeAction = imeAction,
+        ),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = modifier.padding(horizontal = 8.dp),
+    )
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    dismissLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismissLabel) } },
+    )
 }
 
 @Preview(showBackground = true)
@@ -220,6 +313,7 @@ private fun ScriptEditorPreview() {
             onTitleChange = {},
             onContentChange = {},
             onSave = {},
+            onStart = {},
             onDelete = {},
             onClose = {},
         )
