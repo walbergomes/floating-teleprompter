@@ -25,10 +25,12 @@ Qualquer decisão que comprometa a qualidade da captura (gravar a tela, processa
 
 1. Cria ou escolhe um roteiro no app.
 2. Ajusta tamanho da fonte, velocidade e espelhamento (opcional).
-3. Toca em **"Iniciar teleprompter"**.
+3. Toca em **"Iniciar teleprompter"** e escolhe **janela flutuante**.
 4. O app inicia um Foreground Service que mostra a janela flutuante com o texto.
 5. O usuário abre o app de câmera e grava normalmente.
 6. Controla o texto pela própria janela: play/pause, velocidade +/−, arrastar, redimensionar, fechar.
+
+Alternativa (**modo tela cheia**, Fase 2.5): o celular fica fixo só como teleprompter (por exemplo, embaixo de um vidro refletor) e outra câmera grava. O texto ocupa a tela inteira do próprio app, sem overlay.
 
 ---
 
@@ -72,12 +74,16 @@ app/
    │  ├─ scripts/        # lista e editor de roteiros
    │  ├─ settings/       # preferências de leitura
    │  ├─ onboarding/     # explicação + permissão de overlay
+   │  ├─ fullscreen/     # modo tela cheia (tela do app, sem overlay)
    │  └─ theme/
+   ├─ teleprompter/                  # compartilhado pela janela flutuante e pela tela cheia
+   │  ├─ TeleprompterSession.kt      # roteiro carregado + ScrollEngine, independente de quem hospeda
+   │  └─ TeleprompterReading.kt      # texto com linha de leitura, contagem, progresso e controles
    ├─ overlay/
    │  ├─ TeleprompterService.kt      # Foreground Service: cria/remove a janela
    │  ├─ OverlayWindowManager.kt     # add/update/remove view no WindowManager, drag/resize
    │  ├─ OverlayLifecycleOwner.kt    # Lifecycle/SavedState/ViewModelStore para o ComposeView
-   │  └─ OverlayContent.kt           # UI Compose do overlay (texto + controles)
+   │  └─ OverlayContent.kt           # UI Compose do overlay (texto + controles + modo ajustar)
    ├─ scroll/
    │  └─ ScrollEngine.kt             # lógica de rolagem (velocidade, pausa), testável sem UI
    ├─ data/
@@ -193,10 +199,16 @@ Entregue em 3 etapas (espelhar, importar, marcadores e pausas) e validada no Gal
   - Qualquer outro `[texto]`: lembrete (outra cor, itálico), não conta na duração estimada; pausas com tempo somam.
   - Editor: botões inserem `[pausa]`, `[pausa 3s]` e `[lembrete]` no cursor (o lembrete já vem selecionado para digitar por cima).
 
+### Fase 2.5 — Modo tela cheia
+Para quando o celular fica fixo só como teleprompter (ex.: embaixo de um vidro refletor) e outra câmera grava. É uma tela do próprio app: sem overlay, sem Foreground Service e sem permissão de sobreposição. Reaproveita a sessão, a rolagem, a linha de leitura, os marcadores e o espelhar da janela flutuante (pacote `teleprompter/`).
+- **Etapa 1 — Tela cheia básica:** o ▶ da lista e o "Iniciar" do editor perguntam o modo (folha com "Janela flutuante" e "Tela cheia"). Tela imersiva (sem barras do sistema), sempre ligada, fundo preto e texto fora da área da câmera. Mesmos controles da janela (somem 2 s depois do play) e tocar no texto pausa/retoma. Sair pelo ✕ ou pelo voltar. Abrir a tela cheia fecha a janela flutuante, e sair do app pausa a leitura.
+- **Etapa 2 — Ajustes do modo:** tamanho da fonte próprio, com faixa maior (o texto é lido a 1–2 m), e orientação.
+- **Etapa 3 — Controle remoto:** botões de volume, controles Bluetooth (selfie, passador de slides) e teclado. Só na tela cheia: a janela flutuante usa `FLAG_NOT_FOCUSABLE` e não recebe teclas.
+
 ### Fase 3 (avaliar)
 - **Câmera interna com CameraX**, para quem quiser gravar dentro do app. Requisitos se for feita: bitrate alto, HEVC opcional, 30/60 fps, foco/exposição travados, suporte a microfone externo (USB-C/Bluetooth), áudio AAC 48 kHz.
-- Controle remoto Bluetooth (conflita com `FLAG_NOT_FOCUSABLE`; precisa de estudo).
-- Rolagem guiada pela voz (conflita com o uso do microfone pelo app de câmera; precisa de estudo).
+- Controle remoto Bluetooth na **janela flutuante** (conflita com `FLAG_NOT_FOCUSABLE`; precisa de estudo). Na tela cheia ele entra na Fase 2.5.
+- Rolagem guiada pela voz. Na janela flutuante conflita com o uso do microfone pelo app de câmera; **na tela cheia o microfone fica livre**, então é viável lá.
 - iOS via Kotlin Multiplatform.
 
 ---
