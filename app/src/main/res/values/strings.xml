@@ -7,7 +7,20 @@
     <string name="scripts_empty_title">Nenhum roteiro ainda</string>
     <string name="scripts_empty_message">Crie seu primeiro roteiro para gravar lendo o texto numa janela flutuante sobre a câmera.</string>
     <string name="script_untitled">Sem título</string>
-    <string name="script_updated_at">Atualizado em %1$s</string>
+    <string name="script_edited_today">editado hoje, %1$s</string>
+    <string name="script_edited_yesterday">editado ontem</string>
+    <string name="script_edited_on">editado %1$s</string>
+    <plurals name="scripts_count">
+        <item quantity="one">%d roteiro</item>
+        <item quantity="many">%d roteiros</item>
+        <item quantity="other">%d roteiros</item>
+    </plurals>
+    <string name="scripts_search">Buscar</string>
+    <string name="scripts_search_hint">Buscar roteiros</string>
+    <string name="scripts_search_close">Fechar busca</string>
+    <string name="scripts_no_results">Nenhum roteiro encontrado</string>
+    <string name="duration_seconds">~%1$d s</string>
+    <string name="duration_minutes">~%1$d min</string>
     <string name="scripts_new">Novo roteiro</string>
     <string name="scripts_start_teleprompter">Iniciar teleprompter</string>
     <string name="overlay_permission_dialog_title">Permissão necessária</string>

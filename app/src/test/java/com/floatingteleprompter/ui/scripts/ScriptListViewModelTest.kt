@@ -82,6 +82,39 @@ class ScriptListViewModelTest {
     }
 
     @Test
+    fun search_filtersByTitleOrText_ignoringCaseAndAccents() = runTest {
+        val repository = FakeScriptRepository(
+            listOf(
+                script(id = 1, title = "Abertura", content = "Olhe para a câmera", updatedAt = 3_000),
+                script(id = 2, title = "Câmera nova", content = "Review", updatedAt = 2_000),
+                script(id = 3, title = "Encerramento", content = "Até a próxima", updatedAt = 1_000),
+            ),
+        )
+        val viewModel = createViewModel(repository)
+
+        viewModel.uiState.test {
+            skipItems(1) // Loading
+            assertEquals(3, (awaitItem() as ScriptListUiState.Loaded).scripts.size)
+
+            viewModel.onQueryChange("  CAMERA ")
+            val filtered = awaitItem() as ScriptListUiState.Loaded
+            assertEquals(listOf("Abertura", "Câmera nova"), filtered.scripts.map { it.title })
+            assertEquals(3, filtered.totalCount)
+
+            viewModel.onQueryChange("")
+            assertEquals(3, (awaitItem() as ScriptListUiState.Loaded).scripts.size)
+        }
+    }
+
+    @Test
+    fun toListItem_estimatesTheReadingTime() {
+        val words = List(300) { "palavra" }.joinToString(" ")
+
+        assertEquals(120, script(content = words).toListItem().estimatedSeconds)
+        assertEquals(0, script(content = "  ").toListItem().estimatedSeconds)
+    }
+
+    @Test
     fun toListItem_collapsesWhitespaceIntoASingleLinePreview() {
         val item = script(content = "  Primeira linha\n\n  segunda\tlinha  ").toListItem()
 

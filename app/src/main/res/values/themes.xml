@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window-level theme only; the UI itself is themed by Compose (TeleprompterTheme). -->
-    <style name="Theme.FloatingTeleprompter" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Window-level theme only; the UI itself is themed by Compose (TeleprompterTheme). Always dark, so the
+         window never flashes light before the first frame. -->
+    <style name="Theme.FloatingTeleprompter" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>
