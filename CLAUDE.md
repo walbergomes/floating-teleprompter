@@ -184,9 +184,13 @@ Mockups: canvas "Teleprompter UI/UX" (direção A · Estúdio escolhida para tod
 - Telas: lista em linhas (sem cartões) com duração estimada (~150 palavras/min) e busca; editor sem bordas com palavras/duração e botão Iniciar; configurações na mesma linguagem.
 
 ### Fase 2
-- Espelhamento do texto (para teleprompter físico com vidro/espelho). A preferência `mirrored` já existe no DataStore; falta expor nas configurações e aplicar no overlay.
-- Importar roteiro (.txt, colar da área de transferência, compartilhar para o app).
-- Marcadores e pausas no texto.
+- **Espelhar texto** (teleprompter físico com vidro): interruptor nas configurações; espelha o texto e a contagem da janela (os controles não).
+- **Importar roteiro**: menu "Importar" na lista (colar da área de transferência, arquivo .txt) e "Compartilhar" de outros apps (texto ou arquivo). Cria o roteiro e abre no editor. Título: assunto compartilhado, nome do arquivo ou primeira linha. Arquivos UTF-8 (com ou sem BOM) ou Windows-1252; limite de 1 MB.
+- **Marcadores e pausas** (texto entre colchetes):
+  - `[pausa]`: a rolagem para quando a marca chega na linha de leitura e espera um toque (ou Retomar).
+  - `[pausa 3s]`: para 3 s (contagem discreta) e continua sozinha.
+  - Qualquer outro `[texto]`: lembrete (outra cor, itálico), não conta na duração estimada; pausas com tempo somam.
+  - Editor: botões inserem `[pausa]`, `[pausa 3s]` e `[lembrete]` no cursor (o lembrete já vem selecionado para digitar por cima).
 
 ### Fase 3 (avaliar)
 - **Câmera interna com CameraX**, para quem quiser gravar dentro do app. Requisitos se for feita: bitrate alto, HEVC opcional, 30/60 fps, foco/exposição travados, suporte a microfone externo (USB-C/Bluetooth), áudio AAC 48 kHz.
