@@ -1,8 +1,9 @@
-package com.floatingteleprompter.overlay
+package com.floatingteleprompter.teleprompter
 
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
 import com.floatingteleprompter.domain.model.ReadingPreferences
+import com.floatingteleprompter.domain.model.ScriptMarkup
 import com.floatingteleprompter.scroll.PausePoint
 import com.floatingteleprompter.scroll.ScrollEngine
 import com.floatingteleprompter.scroll.ScrollState
@@ -14,9 +15,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** The script being read and how it looks. */
+data class TeleprompterUiState(
+    val scriptTitle: String,
+    val scriptContent: String,
+    val preferences: ReadingPreferences,
+    /** Pauses and reminders of [scriptContent], parsed once per script. */
+    val markup: ScriptMarkup = ScriptMarkup.parse(scriptContent),
+)
+
 /**
- * What the teleprompter window is showing and how it scrolls, independent of the Android service that hosts
- * it. Not thread-safe: use it from the main thread, with a main-thread [scope].
+ * What the teleprompter is showing and how it scrolls, independent of what hosts it: the floating window's
+ * service or the full-screen screen. Not thread-safe: use it from the main thread, with a main-thread [scope].
  */
 class TeleprompterSession(
     private val scriptRepository: ScriptRepository,
@@ -27,10 +37,10 @@ class TeleprompterSession(
     private val engine = ScrollEngine(ReadingPreferences.DEFAULT_SCROLL_SPEED_DP_PER_SECOND)
     val scrollState: StateFlow<ScrollState> = engine.state
 
-    private val _content = MutableStateFlow<OverlayUiState?>(null)
+    private val _content = MutableStateFlow<TeleprompterUiState?>(null)
 
     /** The script and display preferences; null until a script is loaded. */
-    val content: StateFlow<OverlayUiState?> = _content.asStateFlow()
+    val content: StateFlow<TeleprompterUiState?> = _content.asStateFlow()
 
     init {
         // Style and countdown follow the preferences live (e.g. edited in the app while the window is open).
@@ -54,7 +64,7 @@ class TeleprompterSession(
         engine.setSpeed(preferences.scrollSpeedDpPerSecond)
         engine.setCountdownSeconds(preferences.countdownSeconds)
         engine.restart()
-        _content.value = OverlayUiState(script.title, script.content, preferences)
+        _content.value = TeleprompterUiState(script.title, script.content, preferences)
         return true
     }
 

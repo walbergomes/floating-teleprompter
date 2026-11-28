@@ -1,4 +1,4 @@
-package com.floatingteleprompter.overlay
+package com.floatingteleprompter.teleprompter
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -9,7 +9,7 @@ import com.floatingteleprompter.domain.model.ReadingPreferences
 
 private const val LINE_HEIGHT_MULTIPLIER = 1.3f
 
-/** Script text style, shared by the floating window and the settings preview so both look the same. */
+/** Script text style, shared by the floating window, the full screen and the settings preview. */
 fun ReadingPreferences.teleprompterTextStyle(): TextStyle = TextStyle(
     color = Color(textColorArgb),
     fontSize = fontSizeSp.sp,

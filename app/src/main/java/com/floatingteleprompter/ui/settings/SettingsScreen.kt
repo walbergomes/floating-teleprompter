@@ -57,12 +57,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floatingteleprompter.R
 import com.floatingteleprompter.domain.model.ReadingPreferences
-import com.floatingteleprompter.overlay.mirroredIf
-import com.floatingteleprompter.overlay.teleprompterBackground
-import com.floatingteleprompter.overlay.teleprompterTextStyle
 import com.floatingteleprompter.permissions.openNotificationSettings
 import com.floatingteleprompter.permissions.openOverlayPermissionSettings
 import com.floatingteleprompter.scroll.ScrollEngine
+import com.floatingteleprompter.teleprompter.mirroredIf
+import com.floatingteleprompter.teleprompter.teleprompterBackground
+import com.floatingteleprompter.teleprompter.teleprompterTextStyle
 import com.floatingteleprompter.ui.format.speedMultiplier
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
 import kotlin.math.roundToInt
