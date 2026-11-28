@@ -1,7 +1,11 @@
 package com.floatingteleprompter.overlay
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,8 +46,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +66,7 @@ import com.floatingteleprompter.scroll.ScrollPhase
 import com.floatingteleprompter.scroll.ScrollState
 import com.floatingteleprompter.ui.format.speedMultiplier
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 data class OverlayUiState(
     val scriptTitle: String,
@@ -91,6 +98,30 @@ fun OverlayContent(
         derivedStateOf { scrollState.value.phase.let { it == ScrollPhase.Playing || it == ScrollPhase.CountingDown } }
     }
 
+    // While reading, the controls fade out after a moment so only the text (and progress) remains; any tap
+    // on a control restarts the timer, and pausing brings them back.
+    val haptics = LocalHapticFeedback.current
+    var controlsVisible by remember { mutableStateOf(true) }
+    var interactions by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isRunning, interactions) {
+        if (isRunning) {
+            delay(CONTROLS_AUTO_HIDE_MILLIS)
+            controlsVisible = false
+        } else {
+            controlsVisible = true
+        }
+    }
+    val interact: (() -> Unit) -> () -> Unit = { action ->
+        {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            controlsVisible = true
+            interactions++
+            action()
+        }
+    }
+    val togglePlayPause = interact(onTogglePlayPause)
+    val tapToToggleLabel = stringResource(R.string.overlay_tap_to_toggle)
+
     // Feeds real frame timestamps to the engine while it scrolls or counts down (60/90/120 Hz alike).
     LaunchedEffect(needsFrames) {
         if (needsFrames) {
@@ -119,7 +150,14 @@ fun OverlayContent(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                // The whole text is a big pause/resume target, easy to hit while recording.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClickLabel = tapToToggleLabel,
+                    onClick = togglePlayPause,
+                ),
         ) {
             ScrollingText(
                 text = state.scriptContent,
@@ -133,19 +171,36 @@ fun OverlayContent(
             }
         }
         ReadingProgress(progress = { scrollState.value.progress })
-        OverlayControls(
-            isRunning = isRunning,
-            speedDpPerSecond = speed,
-            onRestart = onRestart,
-            onSpeedDown = onSpeedDown,
-            onSpeedUp = onSpeedUp,
-            onTogglePlayPause = onTogglePlayPause,
-            onAdjust = {
-                windowActions.onAdjustStart()
-                adjusting = true
-            },
-            onClose = onClose,
-        )
+        // Hidden controls keep their space (the reading line must not move); tapping it also pauses.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(CONTROLS_HEIGHT)
+                .clickable(
+                    enabled = !controlsVisible,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClickLabel = tapToToggleLabel,
+                    onClick = togglePlayPause,
+                ),
+        ) {
+            // Qualified: the plain (non-ColumnScope) overload, since this Box sits inside a Column.
+            androidx.compose.animation.AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut()) {
+                OverlayControls(
+                    isRunning = isRunning,
+                    speedDpPerSecond = speed,
+                    onRestart = interact(onRestart),
+                    onSpeedDown = interact(onSpeedDown),
+                    onSpeedUp = interact(onSpeedUp),
+                    onTogglePlayPause = togglePlayPause,
+                    onAdjust = interact {
+                        windowActions.onAdjustStart()
+                        adjusting = true
+                    },
+                    onClose = onClose,
+                )
+            }
+        }
     }
 }
 
@@ -330,6 +385,7 @@ private fun OverlayIconButton(
 }
 
 private val CONTROLS_HEIGHT = 52.dp
+private const val CONTROLS_AUTO_HIDE_MILLIS = 2_000L
 private val PLAY_BUTTON_SIZE = 44.dp
 
 /** Where the reading line sits, as a fraction of the text area height. */
