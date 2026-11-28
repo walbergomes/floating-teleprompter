@@ -10,6 +10,7 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.floatingteleprompter.data.repository.OverlayBoundsRepository
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
@@ -36,6 +37,9 @@ class TeleprompterService : LifecycleService() {
 
     @Inject
     lateinit var readingPreferencesRepository: ReadingPreferencesRepository
+
+    @Inject
+    lateinit var overlayBoundsRepository: OverlayBoundsRepository
 
     private lateinit var overlayWindowManager: OverlayWindowManager
     private lateinit var session: TeleprompterSession
@@ -75,7 +79,12 @@ class TeleprompterService : LifecycleService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        overlayWindowManager.updateLayout()
+        if (!overlayWindowManager.isShowing) return
+        // Portrait and landscape remember their own position; also re-fits after display size changes.
+        val orientation = overlayWindowManager.orientation
+        lifecycleScope.launch {
+            overlayWindowManager.setBounds(overlayBoundsRepository.getBounds(orientation))
+        }
     }
 
     override fun onDestroy() {
@@ -91,10 +100,10 @@ class TeleprompterService : LifecycleService() {
                 stopSelf()
                 return@launch
             }
+            if (overlayWindowManager.isShowing) return@launch
+            val bounds = overlayBoundsRepository.getBounds(overlayWindowManager.orientation)
             // Shown only once there is content, so an empty window never blocks touches.
-            if (!overlayWindowManager.isShowing && !overlayWindowManager.show { OverlayRoot() }) {
-                stopSelf()
-            }
+            if (!overlayWindowManager.show(bounds) { OverlayRoot() }) stopSelf()
         }
     }
 
@@ -127,8 +136,18 @@ class TeleprompterService : LifecycleService() {
                 onSpeedDown = session::decreaseSpeed,
                 onSpeedUp = session::increaseSpeed,
                 onClose = ::stopSelf,
+                onMove = overlayWindowManager::moveBy,
+                onResize = overlayWindowManager::resizeBy,
+                onWindowGestureEnd = ::saveWindowBounds,
             )
         }
+    }
+
+    /** Saved when the finger is lifted, not on every move. */
+    private fun saveWindowBounds() {
+        val orientation = overlayWindowManager.orientation
+        val bounds = overlayWindowManager.currentBounds()
+        lifecycleScope.launch { overlayBoundsRepository.saveBounds(orientation, bounds) }
     }
 
     private fun startForeground(scriptTitle: String?, playbackAction: PlaybackAction) {
