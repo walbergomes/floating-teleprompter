@@ -259,6 +259,31 @@ class ScrollEngineTest {
         assertEquals(ScrollEngine.COUNTDOWN_RANGE.last, engine.state.value.countdownSecondsLeft)
     }
 
+    // Progress
+
+    @Test
+    fun progress_goesFromZeroToOneAlongTheText() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(60f)
+        assertEquals(0f, engine.state.value.progress)
+
+        engine.play()
+        engine.runFor(seconds = 1.0)
+        assertEquals(0.5f, engine.state.value.progress, 0.01f)
+
+        engine.runFor(seconds = 2.0)
+        assertEquals(1f, engine.state.value.progress)
+    }
+
+    @Test
+    fun progress_isZeroUntilTheTextIsMeasured() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.play()
+        engine.runFor(seconds = 1.0)
+
+        assertEquals(0f, engine.state.value.progress)
+    }
+
     // End of the text
 
     @Test

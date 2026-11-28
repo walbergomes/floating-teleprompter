@@ -21,7 +21,8 @@ data class ReadingPreferences(
         val FONT_SIZE_SP_RANGE = 14..72
         const val DEFAULT_FONT_SIZE_SP = 28
 
-        val SCROLL_SPEED_DP_PER_SECOND_RANGE = 5f..200f
+        /** 0.2× to 6.0× of the default speed, which the UI shows as 1.0×. */
+        val SCROLL_SPEED_DP_PER_SECOND_RANGE = 6f..180f
         const val DEFAULT_SCROLL_SPEED_DP_PER_SECOND = 30f
 
         const val DEFAULT_TEXT_COLOR_ARGB = 0xFFFFFFFF.toInt()

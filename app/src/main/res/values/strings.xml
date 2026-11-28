@@ -47,7 +47,8 @@
     <string name="overlay_adjust_resize">Redimensionar: para cima e para baixo muda a altura, para os lados muda a largura</string>
     <string name="overlay_speed_down">Diminuir velocidade</string>
     <string name="overlay_speed_up">Aumentar velocidade</string>
-    <string name="overlay_speed_description">Velocidade: %1$d</string>
+    <string name="overlay_speed_description">Velocidade: %1$s vezes</string>
+    <string name="speed_multiplier">%1$s×</string>
     <string name="notification_channel_name">Teleprompter em uso</string>
     <string name="notification_channel_description">Exibida enquanto o texto está flutuando sobre outros apps.</string>
     <string name="notification_title">Teleprompter ativo</string>

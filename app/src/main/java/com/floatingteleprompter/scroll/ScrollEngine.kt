@@ -22,12 +22,14 @@ enum class ScrollPhase {
 /**
  * @property offsetDp how far the text has scrolled, in dp (the UI converts it to pixels).
  * @property countdownSecondsLeft whole seconds left (3, 2, 1) while [phase] is [ScrollPhase.CountingDown], else 0.
+ * @property progress how much of the text has scrolled by, from 0 to 1.
  */
 data class ScrollState(
     val phase: ScrollPhase,
     val offsetDp: Float,
     val speedDpPerSecond: Float,
     val countdownSecondsLeft: Int = 0,
+    val progress: Float = 0f,
 ) {
     /** Whether the UI must keep feeding frames to [ScrollEngine.onFrame]. */
     val needsFrames: Boolean
@@ -183,11 +185,14 @@ class ScrollEngine(
         } else {
             0
         },
+        progress = maxOffset?.takeIf { it > 0 }?.let { (offset / it).toFloat().coerceIn(0f, 1f) }
+            ?: if (phase == ScrollPhase.Finished) 1f else 0f,
     )
 
     companion object {
         val SPEED_RANGE = ReadingPreferences.SCROLL_SPEED_DP_PER_SECOND_RANGE
-        const val SPEED_STEP_DP_PER_SECOND = 5f
+        /** 0.1× of the default speed. */
+        const val SPEED_STEP_DP_PER_SECOND = 3f
         val COUNTDOWN_RANGE = ReadingPreferences.COUNTDOWN_SECONDS_RANGE
         internal const val MAX_FRAME_DELTA_NANOS = 100_000_000L // 100 ms
         private const val NANOS_PER_SECOND = 1_000_000_000.0
