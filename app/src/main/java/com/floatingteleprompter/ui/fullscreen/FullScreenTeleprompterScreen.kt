@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,8 +46,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -121,6 +129,7 @@ fun FullScreenTeleprompterScreen(
  * The script on a black screen, with the same reading line and controls as the floating window. The controls
  * float over the bottom of the text and fade out while reading; tapping the text pauses and resumes. "Aa" opens
  * the font size and orientation, adjusted here so their real effect can be judged from where the text is read.
+ * The volume keys change the speed, so a Bluetooth selfie remote can adjust it from afar.
  */
 @Composable
 fun FullScreenTeleprompterContent(
@@ -140,23 +149,45 @@ fun FullScreenTeleprompterContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val status = rememberPlaybackStatus(scrollState)
+    ScrollFrames(needsFrames = status.needsFrames, onFrame = onFrame)
+    val controls = rememberAutoHideControls(isRunning = status.isRunning)
+    val togglePlayPause = controls.interaction(onTogglePlayPause)
+    // Kept across the rotation that choosing an orientation may cause, to see the result and go on adjusting.
+    var displayPanelOpen by rememberSaveable { mutableStateOf(false) }
+    // The reading waits while adjusting, and starting it again puts the panel away.
+    LaunchedEffect(status.isRunning) {
+        if (status.isRunning) displayPanelOpen = false
+    }
+    // The screen itself holds the focus, so the volume keys reach it (taps on the controls don't take it away).
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             // Pure black: under a teleprompter glass only the text should reflect.
-            .background(Color.Black),
+            .background(Color.Black)
+            .onKeyEvent { event ->
+                if (state == null) return@onKeyEvent false
+                // The volume keys, on the phone or a Bluetooth selfie remote, change the speed (held: keeps
+                // changing). Both press and release are consumed, so the media volume stays as it is.
+                val changeSpeed = when (event.key) {
+                    Key.VolumeUp -> onSpeedUp
+                    Key.VolumeDown -> onSpeedDown
+                    else -> return@onKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown) {
+                    // The new speed shows in the controls; no vibration, which the camera's microphone could hear.
+                    controls.reveal()
+                    changeSpeed()
+                }
+                true
+            }
+            .focusRequester(focusRequester)
+            .focusable(),
     ) {
         if (state == null) return@Box
-        val status = rememberPlaybackStatus(scrollState)
-        ScrollFrames(needsFrames = status.needsFrames, onFrame = onFrame)
-        val controls = rememberAutoHideControls(isRunning = status.isRunning)
-        val togglePlayPause = controls.interaction(onTogglePlayPause)
-        // Kept across the rotation that choosing an orientation may cause, to see the result and go on adjusting.
-        var displayPanelOpen by rememberSaveable { mutableStateOf(false) }
-        // The reading waits while adjusting, and starting it again puts the panel away.
-        LaunchedEffect(status.isRunning) {
-            if (status.isRunning) displayPanelOpen = false
-        }
 
         Column(
             modifier = Modifier

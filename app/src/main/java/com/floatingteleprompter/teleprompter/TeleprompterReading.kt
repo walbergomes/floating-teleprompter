@@ -119,9 +119,17 @@ class AutoHideControls internal constructor(private val haptics: HapticFeedback)
     /** Wraps a control's action: a haptic tick, and the controls stay a while longer. */
     fun interaction(action: () -> Unit): () -> Unit = {
         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        reveal()
+        action()
+    }
+
+    /**
+     * Shows the controls a while longer, without the haptic tick: for keys pressed away from the screen, as
+     * the phone may be on a rig next to the camera's microphone.
+     */
+    fun reveal() {
         visible = true
         interactions++
-        action()
     }
 }
 
