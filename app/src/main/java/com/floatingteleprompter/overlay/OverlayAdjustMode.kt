@@ -1,26 +1,30 @@
 package com.floatingteleprompter.overlay
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,115 +43,105 @@ class OverlayWindowActions(
     val onAdjustStart: () -> Unit,
     val onMove: (dx: Float, dy: Float) -> Unit,
     val onResize: (dWidth: Float, dHeight: Float) -> Unit,
+    /** Remembers the current position and size (called whenever a handle is released and on "Pronto"). */
+    val onSave: () -> Unit,
+    /** Back to the default place (the strip right below the camera). */
     val onRestore: () -> Unit,
-    val onDone: () -> Unit,
 )
 
+/** Dashed outline that tells the window is being adjusted. */
+internal fun Modifier.adjustModeOutline(color: Color): Modifier = drawWithContent {
+    drawContent()
+    val stroke = 2.dp.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(stroke / 2, stroke / 2),
+        size = Size(size.width - stroke, size.height - stroke),
+        cornerRadius = CornerRadius(16.dp.toPx()),
+        style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12.dp.toPx(), 8.dp.toPx()))),
+    )
+}
+
 /**
- * Covers the window while it is being adjusted: dragging anywhere moves it, the large knob at the bottom
- * center resizes it. No handle sits near the window's (and so the screen's) side edges, where Android's back
- * gesture would grab the drag and leave the camera app; the areas are also excluded from system gestures.
+ * The only two controls of the adjust mode, in the bottom corners: hold and drag "move" to move the window,
+ * hold and drag "resize" to resize it (the corner follows the finger). Both stay [HANDLE_SIDE_INSET] away from
+ * the window's sides, so even a full-width window keeps them out of Android's edge back gesture zone; they are
+ * also excluded from system gestures.
  */
 @Composable
-internal fun AdjustModeLayer(
-    actions: OverlayWindowActions,
-    onDone: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val accent = MaterialTheme.colorScheme.primary
-    BoxWithConstraints(
+internal fun AdjustHandles(actions: OverlayWindowActions, modifier: Modifier = Modifier) {
+    Row(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind {
-                val stroke = 2.dp.toPx()
-                drawRoundRect(
-                    color = accent,
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size = Size(size.width - stroke, size.height - stroke),
-                    cornerRadius = CornerRadius(16.dp.toPx()),
-                    style = Stroke(
-                        width = stroke,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12.dp.toPx(), 8.dp.toPx())),
-                    ),
-                )
-            },
+            .padding(horizontal = HANDLE_SIDE_INSET),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val showHint = maxHeight >= HINT_MIN_WINDOW_HEIGHT
-        // Behind the buttons: a drag that does not start on a button moves the window.
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .systemGestureExclusion()
-                .screenDrag(onDrag = actions.onMove),
+        DragHandle(
+            iconRes = R.drawable.ic_move,
+            description = stringResource(R.string.overlay_adjust_move),
+            onDrag = actions.onMove,
+            onRelease = actions.onSave,
         )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            if (showHint) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color.Black.copy(alpha = 0.7f))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_open_with),
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.overlay_adjust_hint),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = actions.onRestore) {
-                    Text(stringResource(R.string.action_restore), color = Color.White)
-                }
-                Button(onClick = onDone) {
-                    Text(stringResource(R.string.action_done))
-                }
-            }
-            ResizeKnob(onResize = actions.onResize)
+        Spacer(Modifier.weight(1f))
+        DragHandle(
+            iconRes = R.drawable.ic_resize,
+            description = stringResource(R.string.overlay_adjust_resize),
+            // The window grows on both sides (staying centered), so this corner moves 1:1 with the finger.
+            onDrag = { dx, dy -> actions.onResize(dx * 2, dy) },
+            onRelease = actions.onSave,
+        )
+    }
+}
+
+/** "Restaurar" and "Pronto", centered over the text while the window is being adjusted. */
+@Composable
+internal fun AdjustActions(onRestore: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilledTonalButton(onClick = onRestore) {
+            Text(stringResource(R.string.action_restore))
+        }
+        Button(onClick = onDone) {
+            Text(stringResource(R.string.action_done))
         }
     }
 }
 
-/** Up/down changes the height; sideways changes the width on both sides, so the window stays centered. */
+/** A square handle to hold and drag; filled with the accent color while the finger is on it. */
 @Composable
-private fun ResizeKnob(onResize: (dWidth: Float, dHeight: Float) -> Unit) {
-    val description = stringResource(R.string.overlay_adjust_resize)
-    Row(
+private fun DragHandle(
+    @DrawableRes iconRes: Int,
+    description: String,
+    onDrag: (dx: Float, dy: Float) -> Unit,
+    onRelease: () -> Unit,
+) {
+    var active by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Box(
         modifier = Modifier
-            .size(width = 88.dp, height = 44.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.primary)
+            .size(HANDLE_SIZE)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (active) colors.primary else Color.Black.copy(alpha = 0.72f))
             .systemGestureExclusion()
             .semantics { contentDescription = description }
-            .screenDrag(onDrag = { dx, dy -> onResize(dx * 2, dy) }),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .screenDrag(
+                onDrag = onDrag,
+                onActiveChange = {
+                    active = it
+                    if (!it) onRelease()
+                },
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_resize_vertical),
+            painter = painterResource(iconRes),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-        )
-        Icon(
-            painter = painterResource(R.drawable.ic_resize_horizontal),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
+            tint = if (active) colors.onPrimary else colors.primary,
+            modifier = Modifier.size(28.dp),
         )
     }
 }
 
-private val HINT_MIN_WINDOW_HEIGHT = 170.dp
+private val HANDLE_SIZE = 52.dp
+
+/** Distance from the window's sides: the edge back gesture zone is up to ~40 dp at the highest sensitivity. */
+private val HANDLE_SIDE_INSET = 48.dp

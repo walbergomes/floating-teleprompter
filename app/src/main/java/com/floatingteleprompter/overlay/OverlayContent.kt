@@ -122,6 +122,14 @@ fun OverlayContent(
     val togglePlayPause = interact(onTogglePlayPause)
     val tapToToggleLabel = stringResource(R.string.overlay_tap_to_toggle)
 
+    // Adjust mode: the text stays visible, the controls give way to the move/resize handles, and "Restaurar" /
+    // "Pronto" sit over the text. The position is also saved every time a handle is released.
+    val finishAdjusting = {
+        adjusting = false
+        windowActions.onSave()
+    }
+    val accent = MaterialTheme.colorScheme.primary
+
     // Feeds real frame timestamps to the engine while it scrolls or counts down (60/90/120 Hz alike).
     LaunchedEffect(needsFrames) {
         if (needsFrames) {
@@ -135,24 +143,17 @@ fun OverlayContent(
             .background(
                 color = state.preferences.teleprompterBackground(),
                 shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
-            ),
-    ) {
-        if (adjusting) {
-            AdjustModeLayer(
-                actions = windowActions,
-                onDone = {
-                    adjusting = false
-                    windowActions.onDone()
-                },
             )
-            return@Column
-        }
+            .then(if (adjusting) Modifier.adjustModeOutline(accent) else Modifier),
+    ) {
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 // The whole text is a big pause/resume target, easy to hit while recording.
                 .clickable(
+                    // While adjusting, a stray tap on the text must not start the reading.
+                    enabled = !adjusting,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClickLabel = tapToToggleLabel,
@@ -169,6 +170,13 @@ fun OverlayContent(
             if (countdown > 0) {
                 Countdown(seconds = countdown, modifier = Modifier.fillMaxSize())
             }
+            if (adjusting) {
+                AdjustActions(
+                    onRestore = windowActions.onRestore,
+                    onDone = finishAdjusting,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
         }
         ReadingProgress(progress = { scrollState.value.progress })
         // Hidden controls keep their space (the reading line must not move); tapping it also pauses.
@@ -177,13 +185,17 @@ fun OverlayContent(
                 .fillMaxWidth()
                 .height(CONTROLS_HEIGHT)
                 .clickable(
-                    enabled = !controlsVisible,
+                    enabled = !controlsVisible && !adjusting,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClickLabel = tapToToggleLabel,
                     onClick = togglePlayPause,
                 ),
         ) {
+            if (adjusting) {
+                AdjustHandles(actions = windowActions)
+                return@Box
+            }
             // Qualified: the plain (non-ColumnScope) overload, since this Box sits inside a Column.
             androidx.compose.animation.AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut()) {
                 OverlayControls(

@@ -144,15 +144,18 @@ class TeleprompterService : LifecycleService() {
                         onAdjustStart = session::pause,
                         onMove = overlayWindowManager::moveBy,
                         onResize = overlayWindowManager::resizeCenteredBy,
-                        onRestore = { overlayWindowManager.setBounds(null) },
-                        onDone = ::saveWindowBounds,
+                        onSave = ::saveWindowBounds,
+                        onRestore = {
+                            overlayWindowManager.setBounds(null)
+                            saveWindowBounds()
+                        },
                     )
                 },
             )
         }
     }
 
-    /** Saved when the user taps "Pronto" in the adjust mode, not on every move. */
+    /** Saved when a handle of the adjust mode is released and on "Pronto", not on every move. */
     private fun saveWindowBounds() {
         val orientation = overlayWindowManager.orientation
         val bounds = overlayWindowManager.currentBounds()

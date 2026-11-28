@@ -15,6 +15,7 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun Modifier.screenDrag(
     onDrag: (dx: Float, dy: Float) -> Unit,
+    onActiveChange: (active: Boolean) -> Unit = {},
 ): Modifier = composed {
     val lastPosition = remember { FloatArray(2) }
     pointerInteropFilter { event ->
@@ -22,6 +23,7 @@ internal fun Modifier.screenDrag(
             MotionEvent.ACTION_DOWN -> {
                 lastPosition[0] = event.rawX
                 lastPosition[1] = event.rawY
+                onActiveChange(true)
                 true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -30,7 +32,10 @@ internal fun Modifier.screenDrag(
                 lastPosition[1] = event.rawY
                 true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                onActiveChange(false)
+                true
+            }
             else -> false
         }
     }
