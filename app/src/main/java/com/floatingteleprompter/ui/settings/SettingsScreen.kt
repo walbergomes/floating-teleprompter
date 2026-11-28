@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +30,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,7 +100,6 @@ fun SettingsScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContent(
     uiState: SettingsUiState?,
@@ -128,19 +128,7 @@ fun SettingsContent(
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
+        topBar = { SettingsHeader(onBack = onBack) },
     ) { innerPadding ->
         // DataStore answers in a few ms; nothing to show until then.
         val state = uiState ?: return@Scaffold
@@ -150,7 +138,7 @@ fun SettingsContent(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SectionTitle(stringResource(R.string.settings_section_reading))
@@ -215,6 +203,7 @@ fun SettingsContent(
                 onValueChangeFinished = onEditFinished,
             )
 
+            SectionDivider()
             SectionTitle(stringResource(R.string.settings_section_permissions))
             Text(
                 text = stringResource(R.string.settings_permissions_hint),
@@ -232,6 +221,7 @@ fun SettingsContent(
                 onOpenSettings = onOpenNotificationSettings,
             )
 
+            SectionDivider()
             SectionTitle(stringResource(R.string.settings_section_window))
             Text(
                 text = stringResource(R.string.settings_window_hint),
@@ -265,6 +255,37 @@ private fun PermissionSetting(
             Text(stringResource(R.string.action_open_settings))
         }
     }
+}
+
+/** Same header language as the script list: back arrow, then a large title. */
+@Composable
+private fun SettingsHeader(onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(top = 4.dp, bottom = 8.dp),
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_back),
+                contentDescription = stringResource(R.string.action_back),
+            )
+        }
+        Text(
+            text = stringResource(R.string.settings_title),
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+    }
+}
+
+@Composable
+private fun SectionDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(vertical = 8.dp),
+    )
 }
 
 @Composable
