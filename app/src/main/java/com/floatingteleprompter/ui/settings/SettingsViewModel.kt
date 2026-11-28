@@ -2,6 +2,7 @@ package com.floatingteleprompter.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.floatingteleprompter.data.repository.OverlayBoundsRepository
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.permissions.AppPermissions
@@ -18,6 +19,8 @@ data class SettingsUiState(
     val preferences: ReadingPreferences,
     val overlayGranted: Boolean = false,
     val notificationsEnabled: Boolean = false,
+    /** True right after the window position was reset, until the confirmation has been shown. */
+    val windowPositionReset: Boolean = false,
 )
 
 private data class PermissionStatus(val overlayGranted: Boolean, val notificationsEnabled: Boolean)
@@ -26,22 +29,26 @@ private data class PermissionStatus(val overlayGranted: Boolean, val notificatio
 class SettingsViewModel @Inject constructor(
     private val readingPreferencesRepository: ReadingPreferencesRepository,
     private val appPermissions: AppPermissions,
+    private val overlayBoundsRepository: OverlayBoundsRepository,
 ) : ViewModel() {
 
     // Values being dragged on a slider: shown (and previewed) right away, saved once the finger is lifted,
     // instead of writing the preferences file dozens of times per second.
     private val draft = MutableStateFlow<ReadingPreferences?>(null)
     private val permissions = MutableStateFlow(readPermissions())
+    private val windowPositionReset = MutableStateFlow(false)
 
     val uiState: StateFlow<SettingsUiState?> = combine(
         readingPreferencesRepository.readingPreferences,
         draft,
         permissions,
-    ) { stored, draft, permissions ->
+        windowPositionReset,
+    ) { stored, draft, permissions, windowPositionReset ->
         SettingsUiState(
             preferences = draft ?: stored,
             overlayGranted = permissions.overlayGranted,
             notificationsEnabled = permissions.notificationsEnabled,
+            windowPositionReset = windowPositionReset,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
 
@@ -72,6 +79,18 @@ class SettingsViewModel @Inject constructor(
     fun onTextColorSelected(argb: Int) {
         edit { it.copy(textColorArgb = argb) }
         onEditFinished()
+    }
+
+    /** The floating window goes back to the strip below the camera (both orientations) next time it opens. */
+    fun onResetWindowPosition() {
+        viewModelScope.launch {
+            overlayBoundsRepository.clearBounds()
+            windowPositionReset.value = true
+        }
+    }
+
+    fun onWindowPositionResetShown() {
+        windowPositionReset.value = false
     }
 
     private fun readPermissions() = PermissionStatus(

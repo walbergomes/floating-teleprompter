@@ -68,6 +68,10 @@
     <string name="settings_section_permissions">Permissões</string>
     <string name="settings_permissions_hint">O Android só deixa ativar ou desativar estas permissões nas configurações do sistema.</string>
     <string name="permission_disabled">Desativada</string>
+    <string name="settings_section_window">Janela flutuante</string>
+    <string name="settings_window_hint">Posição e tamanho são lembrados separadamente para retrato e paisagem.</string>
+    <string name="settings_reset_window">Restaurar posição padrão</string>
+    <string name="settings_window_reset_done">Posição restaurada. Vale na próxima vez que a janela abrir.</string>
     <string name="color_white">Branco</string>
     <string name="color_yellow">Amarelo</string>
     <string name="color_green">Verde</string>
