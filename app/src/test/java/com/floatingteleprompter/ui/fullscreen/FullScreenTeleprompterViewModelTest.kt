@@ -27,7 +27,7 @@ class FullScreenTeleprompterViewModelTest {
         listOf(Script(id = 1, title = "Intro", content = "Olá, pessoal!", createdAt = 0, updatedAt = 0)),
     )
     private val preferences = FakeReadingPreferencesRepository(
-        ReadingPreferences(scrollSpeedDpPerSecond = 50f, countdownSeconds = 0),
+        ReadingPreferences(scrollSpeedDpPerSecond = 30f, countdownSeconds = 0, fullScreenScrollSpeedDpPerSecond = 50f),
     )
     private val launcher = FakeTeleprompterLauncher()
 
@@ -84,7 +84,7 @@ class FullScreenTeleprompterViewModelTest {
     }
 
     @Test
-    fun speedButtons_areRemembered() = runTest {
+    fun speedButtons_areRememberedAsTheFullScreenSpeed() = runTest {
         val viewModel = createViewModel(scriptId = 1)
         advanceUntilIdle()
 
@@ -92,6 +92,7 @@ class FullScreenTeleprompterViewModelTest {
         advanceUntilIdle()
 
         assertEquals(53f, viewModel.scrollState.value.speedDpPerSecond)
-        assertEquals(53f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+        assertEquals(53f, preferences.readingPreferences.value.fullScreenScrollSpeedDpPerSecond)
+        assertEquals(30f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
     }
 }

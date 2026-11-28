@@ -2,6 +2,7 @@ package com.floatingteleprompter.teleprompter
 
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.domain.model.Script
+import com.floatingteleprompter.domain.model.TeleprompterMode
 import com.floatingteleprompter.scroll.ScrollPhase
 import com.floatingteleprompter.testing.FakeReadingPreferencesRepository
 import com.floatingteleprompter.testing.FakeScriptRepository
@@ -28,8 +29,8 @@ class TeleprompterSessionTest {
         ReadingPreferences(scrollSpeedDpPerSecond = 50f, countdownSeconds = 0),
     )
 
-    private fun TestScope.createSession() =
-        TeleprompterSession(scripts, preferences, scope = backgroundScope).also { runCurrent() }
+    private fun TestScope.createSession(mode: TeleprompterMode = TeleprompterMode.FloatingWindow) =
+        TeleprompterSession(scripts, preferences, scope = backgroundScope, mode = mode).also { runCurrent() }
 
     @Test
     fun nothingIsShownBeforeLoading() = runTest {
@@ -126,5 +127,48 @@ class TeleprompterSessionTest {
         assertEquals(40, session.content.value?.preferences?.fontSizeSp)
         session.togglePlayPause()
         assertEquals(ScrollPhase.CountingDown, session.scrollState.value.phase)
+    }
+
+    // Full screen
+
+    @Test
+    fun fullScreen_usesItsOwnFontSizeAndSpeed() = runTest {
+        preferences.save(
+            preferences.readingPreferences.value.copy(fullScreenFontSizeSp = 64, fullScreenScrollSpeedDpPerSecond = 70f),
+        )
+        val session = createSession(TeleprompterMode.FullScreen)
+
+        session.load(1)
+
+        assertEquals(64, session.content.value?.preferences?.fontSizeSp)
+        assertEquals(70f, session.scrollState.value.speedDpPerSecond)
+    }
+
+    @Test
+    fun fullScreen_remembersItsSpeedWithoutTouchingTheWindowSpeed() = runTest {
+        preferences.save(preferences.readingPreferences.value.copy(fullScreenScrollSpeedDpPerSecond = 70f))
+        val session = createSession(TeleprompterMode.FullScreen)
+        session.load(1)
+
+        session.increaseSpeed()
+        runCurrent()
+
+        assertEquals(73f, preferences.readingPreferences.value.fullScreenScrollSpeedDpPerSecond)
+        assertEquals(50f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+    }
+
+    @Test
+    fun fullScreen_followsItsFontSizeLive() = runTest {
+        val session = createSession(TeleprompterMode.FullScreen)
+        session.load(1)
+
+        preferences.adjustFullScreenFontSizeSp(4)
+        preferences.setFontSizeSp(20) // the window's size doesn't matter here
+        runCurrent()
+
+        assertEquals(
+            ReadingPreferences.DEFAULT_FULL_SCREEN_FONT_SIZE_SP + 4,
+            session.content.value?.preferences?.fontSizeSp,
+        )
     }
 }

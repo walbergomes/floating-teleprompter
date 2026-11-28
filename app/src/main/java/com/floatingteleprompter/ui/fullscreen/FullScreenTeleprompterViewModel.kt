@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
+import com.floatingteleprompter.domain.model.TeleprompterMode
 import com.floatingteleprompter.overlay.TeleprompterLauncher
 import com.floatingteleprompter.scroll.PausePoint
 import com.floatingteleprompter.scroll.ScrollState
@@ -30,7 +31,12 @@ class FullScreenTeleprompterViewModel @AssistedInject constructor(
     teleprompterLauncher: TeleprompterLauncher,
 ) : ViewModel() {
 
-    private val session = TeleprompterSession(scriptRepository, readingPreferencesRepository, viewModelScope)
+    private val session = TeleprompterSession(
+        scriptRepository,
+        readingPreferencesRepository,
+        viewModelScope,
+        TeleprompterMode.FullScreen,
+    )
 
     /** The script and display preferences; null while loading. */
     val content: StateFlow<TeleprompterUiState?> = session.content

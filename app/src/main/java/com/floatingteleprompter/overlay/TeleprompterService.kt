@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.floatingteleprompter.data.repository.OverlayBoundsRepository
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
+import com.floatingteleprompter.domain.model.TeleprompterMode
 import com.floatingteleprompter.teleprompter.TeleprompterSession
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -50,7 +51,12 @@ class TeleprompterService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         overlayWindowManager = OverlayWindowManager(this)
-        session = TeleprompterSession(scriptRepository, readingPreferencesRepository, lifecycleScope)
+        session = TeleprompterSession(
+            scriptRepository,
+            readingPreferencesRepository,
+            lifecycleScope,
+            TeleprompterMode.FloatingWindow,
+        )
         TeleprompterNotification.createChannel(this)
         keepNotificationInSync()
     }
