@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
+import com.floatingteleprompter.domain.model.FullScreenOrientation
+import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.domain.model.TeleprompterMode
 import com.floatingteleprompter.overlay.TeleprompterLauncher
 import com.floatingteleprompter.scroll.PausePoint
@@ -27,7 +29,7 @@ import kotlinx.coroutines.launch
 class FullScreenTeleprompterViewModel @AssistedInject constructor(
     @Assisted scriptId: Long,
     scriptRepository: ScriptRepository,
-    readingPreferencesRepository: ReadingPreferencesRepository,
+    private val readingPreferencesRepository: ReadingPreferencesRepository,
     teleprompterLauncher: TeleprompterLauncher,
 ) : ViewModel() {
 
@@ -70,6 +72,19 @@ class FullScreenTeleprompterViewModel @AssistedInject constructor(
     fun increaseSpeed() = session.increaseSpeed()
 
     fun decreaseSpeed() = session.decreaseSpeed()
+
+    /** Font size and orientation are remembered right away and reach the screen through the preferences. */
+    fun increaseFontSize() = adjustFontSize(ReadingPreferences.FULL_SCREEN_FONT_SIZE_STEP_SP)
+
+    fun decreaseFontSize() = adjustFontSize(-ReadingPreferences.FULL_SCREEN_FONT_SIZE_STEP_SP)
+
+    fun setOrientation(orientation: FullScreenOrientation) {
+        viewModelScope.launch { readingPreferencesRepository.setFullScreenOrientation(orientation) }
+    }
+
+    private fun adjustFontSize(deltaSp: Int) {
+        viewModelScope.launch { readingPreferencesRepository.adjustFullScreenFontSizeSp(deltaSp) }
+    }
 
     @AssistedFactory
     interface Factory {

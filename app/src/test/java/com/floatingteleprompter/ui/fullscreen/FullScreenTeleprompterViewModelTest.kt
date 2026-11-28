@@ -1,5 +1,6 @@
 package com.floatingteleprompter.ui.fullscreen
 
+import com.floatingteleprompter.domain.model.FullScreenOrientation
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.domain.model.Script
 import com.floatingteleprompter.scroll.ScrollPhase
@@ -94,5 +95,34 @@ class FullScreenTeleprompterViewModelTest {
         assertEquals(53f, viewModel.scrollState.value.speedDpPerSecond)
         assertEquals(53f, preferences.readingPreferences.value.fullScreenScrollSpeedDpPerSecond)
         assertEquals(30f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+    }
+
+    @Test
+    fun fontSizeButtons_changeTheFullScreenSizeOnly() = runTest {
+        val viewModel = createViewModel(scriptId = 1)
+        advanceUntilIdle()
+        val default = ReadingPreferences.DEFAULT_FULL_SCREEN_FONT_SIZE_SP
+        val step = ReadingPreferences.FULL_SCREEN_FONT_SIZE_STEP_SP
+
+        viewModel.increaseFontSize()
+        viewModel.increaseFontSize()
+        viewModel.decreaseFontSize()
+        advanceUntilIdle()
+
+        assertEquals(default + step, viewModel.content.value?.preferences?.fontSizeSp)
+        assertEquals(default + step, preferences.readingPreferences.value.fullScreenFontSizeSp)
+        assertEquals(ReadingPreferences.DEFAULT_FONT_SIZE_SP, preferences.readingPreferences.value.fontSizeSp)
+    }
+
+    @Test
+    fun orientation_isRemembered() = runTest {
+        val viewModel = createViewModel(scriptId = 1)
+        advanceUntilIdle()
+
+        viewModel.setOrientation(FullScreenOrientation.Landscape)
+        advanceUntilIdle()
+
+        assertEquals(FullScreenOrientation.Landscape, viewModel.content.value?.preferences?.fullScreenOrientation)
+        assertEquals(FullScreenOrientation.Landscape, preferences.readingPreferences.value.fullScreenOrientation)
     }
 }
