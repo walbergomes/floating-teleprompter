@@ -103,6 +103,8 @@ app/
 - Flags base: `FLAG_NOT_FOCUSABLE` (a janela **não pode roubar o foco** do app de câmera) + `FLAG_LAYOUT_NO_LIMITS` quando necessário.
 - Posição padrão: **faixa no topo da tela**, perto da câmera frontal, respeitando notch e cutout (`displayCutout`).
 - Arrastável e redimensionável; posição e tamanho salvos no DataStore.
+- Criada via `WindowContext` (Android 11+) com `fitInsetsTypes = 0` e cutout mode `ALWAYS`: coordenadas relativas à tela inteira; quem mantém a janela fora das barras e da câmera é a área segura (`OverlayGeometry`).
+- Arrastar/redimensionar por alças dedicadas, usando coordenadas **absolutas** (`MotionEvent.rawX/rawY`): coordenadas relativas à janela mudam enquanto ela se move sob o dedo.
 - Fundo semitransparente configurável.
 
 ### Toques (Android 12+)
@@ -157,8 +159,10 @@ Preferências de leitura (DataStore, arquivo `reading_preferences`):
 - Faixas válidas e padrões ficam em `ReadingPreferences`; o repositório limita os valores na escrita e na leitura.
 - Os nomes das chaves ficam gravados no aparelho: renomear exige migração.
 
-Posição/tamanho do overlay (DataStore):
-- `overlayX`, `overlayY`, `overlayWidth`, `overlayHeight`: definidos na etapa de arrastar/redimensionar (unidade e separação retrato/paisagem a decidir lá).
+Posição/tamanho do overlay (DataStore separado, arquivo `overlay_window`):
+- Em **dp**, a partir do canto superior esquerdo da tela, **separados por orientação**: `overlayPortraitX/Y/Width/Height` e `overlayLandscapeX/Y/Width/Height`.
+- Salvos quando o usuário solta a alça (não a cada movimento). Ausentes = posição padrão (faixa no topo, logo abaixo da câmera).
+- Sempre ajustados à **área segura** antes de usar (tela menos barra de status, barra de navegação e cutout), com tamanho mínimo de 300 × 100 dp.
 
 ---
 
