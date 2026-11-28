@@ -24,6 +24,18 @@ data class ReadingPreferences(
     val fullScreenScrollSpeedDpPerSecond: Float = DEFAULT_FULL_SCREEN_SCROLL_SPEED_DP_PER_SECOND,
     val fullScreenOrientation: FullScreenOrientation = FullScreenOrientation.Auto,
 ) {
+    /**
+     * The preferences as [mode] uses them: in full screen, [fontSizeSp] and [scrollSpeedDpPerSecond] hold the
+     * full screen's own values, so the text style and the scrolling don't need to know the mode.
+     */
+    fun forMode(mode: TeleprompterMode): ReadingPreferences = when (mode) {
+        TeleprompterMode.FloatingWindow -> this
+        TeleprompterMode.FullScreen -> copy(
+            fontSizeSp = fullScreenFontSizeSp,
+            scrollSpeedDpPerSecond = fullScreenScrollSpeedDpPerSecond,
+        )
+    }
+
     companion object {
         val FONT_SIZE_SP_RANGE = 14..72
         const val DEFAULT_FONT_SIZE_SP = 28

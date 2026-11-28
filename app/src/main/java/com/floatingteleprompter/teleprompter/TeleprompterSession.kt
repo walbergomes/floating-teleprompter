@@ -4,6 +4,7 @@ import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.domain.model.ScriptMarkup
+import com.floatingteleprompter.domain.model.TeleprompterMode
 import com.floatingteleprompter.scroll.PausePoint
 import com.floatingteleprompter.scroll.ScrollEngine
 import com.floatingteleprompter.scroll.ScrollState
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 data class TeleprompterUiState(
     val scriptTitle: String,
     val scriptContent: String,
+    /** Already adjusted to the session's mode (see [ReadingPreferences.forMode]). */
     val preferences: ReadingPreferences,
     /** Pauses and reminders of [scriptContent], parsed once per script. */
     val markup: ScriptMarkup = ScriptMarkup.parse(scriptContent),
@@ -27,11 +29,14 @@ data class TeleprompterUiState(
 /**
  * What the teleprompter is showing and how it scrolls, independent of what hosts it: the floating window's
  * service or the full-screen screen. Not thread-safe: use it from the main thread, with a main-thread [scope].
+ *
+ * Each [mode] reads and remembers its own font size and speed.
  */
 class TeleprompterSession(
     private val scriptRepository: ScriptRepository,
     private val readingPreferencesRepository: ReadingPreferencesRepository,
     private val scope: CoroutineScope,
+    private val mode: TeleprompterMode,
 ) {
 
     private val engine = ScrollEngine(ReadingPreferences.DEFAULT_SCROLL_SPEED_DP_PER_SECOND)
@@ -47,7 +52,7 @@ class TeleprompterSession(
         scope.launch {
             readingPreferencesRepository.readingPreferences.collect { preferences ->
                 engine.setCountdownSeconds(preferences.countdownSeconds)
-                _content.update { it?.copy(preferences = preferences) }
+                _content.update { it?.copy(preferences = preferences.forMode(mode)) }
             }
         }
     }
@@ -60,7 +65,7 @@ class TeleprompterSession(
      */
     suspend fun load(scriptId: Long): Boolean {
         val script = scriptRepository.getScript(scriptId) ?: return false
-        val preferences = readingPreferencesRepository.readingPreferences.first()
+        val preferences = readingPreferencesRepository.readingPreferences.first().forMode(mode)
         engine.setSpeed(preferences.scrollSpeedDpPerSecond)
         engine.setCountdownSeconds(preferences.countdownSeconds)
         engine.restart()
@@ -93,6 +98,11 @@ class TeleprompterSession(
 
     private fun saveSpeed() {
         val speed = engine.state.value.speedDpPerSecond
-        scope.launch { readingPreferencesRepository.setScrollSpeed(speed) }
+        scope.launch {
+            when (mode) {
+                TeleprompterMode.FloatingWindow -> readingPreferencesRepository.setScrollSpeed(speed)
+                TeleprompterMode.FullScreen -> readingPreferencesRepository.setFullScreenScrollSpeed(speed)
+            }
+        }
     }
 }
