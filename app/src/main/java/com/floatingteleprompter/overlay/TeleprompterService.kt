@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.floatingteleprompter.data.repository.OverlayBoundsRepository
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
+import com.floatingteleprompter.teleprompter.TeleprompterSession
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject

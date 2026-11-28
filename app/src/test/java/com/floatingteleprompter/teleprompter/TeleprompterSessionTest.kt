@@ -1,4 +1,4 @@
-package com.floatingteleprompter.overlay
+package com.floatingteleprompter.teleprompter
 
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.domain.model.Script
