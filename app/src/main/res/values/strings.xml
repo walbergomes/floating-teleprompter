@@ -29,6 +29,11 @@
     <string name="duration_minutes">~%1$d min</string>
     <string name="scripts_new">Novo roteiro</string>
     <string name="scripts_start_teleprompter">Iniciar teleprompter</string>
+    <string name="start_mode_title">Como você vai ler?</string>
+    <string name="start_mode_floating">Janela flutuante</string>
+    <string name="start_mode_floating_description">Por cima do app de câmera, para gravar com este celular.</string>
+    <string name="start_mode_fullscreen">Tela cheia</string>
+    <string name="start_mode_fullscreen_description">O celular fica só com o texto e outra câmera grava.</string>
     <string name="overlay_permission_dialog_title">Permissão necessária</string>
     <string name="overlay_permission_dialog_message">Para mostrar o texto por cima do app de câmera, permita que o Teleprompter seja exibido sobre outros apps.</string>
 

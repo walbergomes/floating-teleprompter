@@ -32,6 +32,8 @@ data class ScriptEditorUiState(
     val isFinished: Boolean = false,
     /** Shown after trying to start the teleprompter without the overlay permission. */
     val showOverlayPermissionDialog: Boolean = false,
+    /** Set once the script is saved and the full-screen teleprompter should open with it. */
+    val openFullScreenScriptId: Long? = null,
 ) {
     val content: String get() = contentField.text
 
@@ -148,6 +150,19 @@ class ScriptEditorViewModel @AssistedInject constructor(
         viewModelScope.launch {
             teleprompterLauncher.start(persist())
         }
+    }
+
+    /** Saves pending changes (creating the script if it is new) and asks to open the full-screen teleprompter. */
+    fun startFullScreen() {
+        if (!uiState.canStart) return
+        viewModelScope.launch {
+            val id = persist()
+            uiState = uiState.copy(openFullScreenScriptId = id)
+        }
+    }
+
+    fun onFullScreenOpened() {
+        uiState = uiState.copy(openFullScreenScriptId = null)
     }
 
     fun dismissOverlayPermissionDialog() {

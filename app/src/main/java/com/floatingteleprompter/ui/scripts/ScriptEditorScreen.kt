@@ -63,6 +63,7 @@ import com.floatingteleprompter.ui.theme.TeleprompterTheme
 fun ScriptEditorScreen(
     scriptId: Long?,
     onClose: () -> Unit,
+    onStartFullScreen: (scriptId: Long) -> Unit,
 ) {
     val viewModel = hiltViewModel<ScriptEditorViewModel, ScriptEditorViewModel.Factory>(
         creationCallback = { factory -> factory.create(scriptId) },
@@ -73,6 +74,11 @@ fun ScriptEditorScreen(
     LaunchedEffect(uiState.isFinished) {
         if (uiState.isFinished) onClose()
     }
+    LaunchedEffect(uiState.openFullScreenScriptId) {
+        val id = uiState.openFullScreenScriptId ?: return@LaunchedEffect
+        viewModel.onFullScreenOpened()
+        onStartFullScreen(id)
+    }
 
     ScriptEditorContent(
         uiState = uiState,
@@ -80,7 +86,12 @@ fun ScriptEditorScreen(
         onContentChange = viewModel::onContentFieldChange,
         onInsertMarker = viewModel::insertMarker,
         onSave = viewModel::save,
-        onStart = viewModel::startTeleprompter,
+        onStart = { mode ->
+            when (mode) {
+                StartMode.FloatingWindow -> viewModel.startTeleprompter()
+                StartMode.FullScreen -> viewModel.startFullScreen()
+            }
+        },
         onDelete = viewModel::delete,
         onClose = onClose,
     )
@@ -116,13 +127,14 @@ fun ScriptEditorContent(
     onContentChange: (TextFieldValue) -> Unit,
     onInsertMarker: (EditorMarker) -> Unit,
     onSave: () -> Unit,
-    onStart: () -> Unit,
+    onStart: (StartMode) -> Unit,
     onDelete: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showStartSheet by rememberSaveable { mutableStateOf(false) }
     val requestClose = {
         if (uiState.hasUnsavedChanges) showDiscardDialog = true else onClose()
     }
@@ -155,6 +167,9 @@ fun ScriptEditorContent(
             },
             onDismiss = { showDeleteDialog = false },
         )
+    }
+    if (showStartSheet) {
+        StartModeSheet(onSelect = onStart, onDismiss = { showStartSheet = false })
     }
 
     Surface(modifier = modifier.fillMaxSize()) {
@@ -251,7 +266,7 @@ fun ScriptEditorContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = onStart, enabled = uiState.canStart) {
+                Button(onClick = { showStartSheet = true }, enabled = uiState.canStart) {
                     Icon(
                         painter = painterResource(R.drawable.ic_play),
                         contentDescription = null,
