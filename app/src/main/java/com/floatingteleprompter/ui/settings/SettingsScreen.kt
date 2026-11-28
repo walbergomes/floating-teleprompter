@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,11 +45,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floatingteleprompter.R
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.overlay.teleprompterBackground
 import com.floatingteleprompter.overlay.teleprompterTextStyle
+import com.floatingteleprompter.permissions.openNotificationSettings
+import com.floatingteleprompter.permissions.openOverlayPermissionSettings
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
 import kotlin.math.roundToInt
 
@@ -68,6 +74,9 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
+
     SettingsContent(
         uiState = uiState,
         onBack = onBack,
@@ -77,6 +86,8 @@ fun SettingsScreen(
         onCountdownChange = viewModel::onCountdownChange,
         onEditFinished = viewModel::onEditFinished,
         onTextColorSelected = viewModel::onTextColorSelected,
+        onOpenOverlaySettings = { context.openOverlayPermissionSettings() },
+        onOpenNotificationSettings = { context.openNotificationSettings() },
     )
 }
 
@@ -91,6 +102,8 @@ fun SettingsContent(
     onCountdownChange: (Int) -> Unit,
     onEditFinished: () -> Unit,
     onTextColorSelected: (Int) -> Unit,
+    onOpenOverlaySettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -110,7 +123,8 @@ fun SettingsContent(
         },
     ) { innerPadding ->
         // DataStore answers in a few ms; nothing to show until then.
-        val preferences = uiState?.preferences ?: return@Scaffold
+        val state = uiState ?: return@Scaffold
+        val preferences = state.preferences
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -177,6 +191,45 @@ fun SettingsContent(
                 onValueChange = { onCountdownChange(it.roundToInt()) },
                 onValueChangeFinished = onEditFinished,
             )
+
+            SectionTitle(stringResource(R.string.settings_section_permissions))
+            Text(
+                text = stringResource(R.string.settings_permissions_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            PermissionSetting(
+                title = stringResource(R.string.permission_overlay_title),
+                granted = state.overlayGranted,
+                onOpenSettings = onOpenOverlaySettings,
+            )
+            PermissionSetting(
+                title = stringResource(R.string.permission_notifications_title),
+                granted = state.notificationsEnabled,
+                onOpenSettings = onOpenNotificationSettings,
+            )
+        }
+    }
+}
+
+/** Apps can't grant or revoke these themselves, so the row shows the status and opens the system screen. */
+@Composable
+private fun PermissionSetting(
+    title: String,
+    granted: Boolean,
+    onOpenSettings: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(if (granted) R.string.permission_granted else R.string.permission_disabled),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
+        TextButton(onClick = onOpenSettings) {
+            Text(stringResource(R.string.action_open_settings))
         }
     }
 }
@@ -310,7 +363,11 @@ private val SWATCH_SIZE = 40.dp
 private fun SettingsPreview() {
     TeleprompterTheme(dynamicColor = false) {
         SettingsContent(
-            uiState = SettingsUiState(preferences = ReadingPreferences()),
+            uiState = SettingsUiState(
+                preferences = ReadingPreferences(),
+                overlayGranted = true,
+                notificationsEnabled = false,
+            ),
             onBack = {},
             onFontSizeChange = {},
             onScrollSpeedChange = {},
@@ -318,6 +375,8 @@ private fun SettingsPreview() {
             onCountdownChange = {},
             onEditFinished = {},
             onTextColorSelected = {},
+            onOpenOverlaySettings = {},
+            onOpenNotificationSettings = {},
         )
     }
 }

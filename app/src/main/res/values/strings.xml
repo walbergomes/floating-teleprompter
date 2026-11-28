@@ -65,6 +65,9 @@
     <string name="settings_countdown">Contagem regressiva</string>
     <string name="settings_countdown_value">%1$d s</string>
     <string name="settings_countdown_off">Desligada</string>
+    <string name="settings_section_permissions">Permissões</string>
+    <string name="settings_permissions_hint">O Android só deixa ativar ou desativar estas permissões nas configurações do sistema.</string>
+    <string name="permission_disabled">Desativada</string>
     <string name="color_white">Branco</string>
     <string name="color_yellow">Amarelo</string>
     <string name="color_green">Verde</string>
