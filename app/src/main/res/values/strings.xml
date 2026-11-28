@@ -19,6 +19,12 @@
     <string name="scripts_search_hint">Buscar roteiros</string>
     <string name="scripts_search_close">Fechar busca</string>
     <string name="scripts_no_results">Nenhum roteiro encontrado</string>
+    <string name="scripts_import">Importar</string>
+    <string name="scripts_import_clipboard">Colar da área de transferência</string>
+    <string name="scripts_import_file">Arquivo .txt</string>
+    <string name="import_empty">Não há texto para importar.</string>
+    <string name="import_too_large">O texto passa de 1 MB e não foi importado.</string>
+    <string name="import_unreadable">Não foi possível ler o arquivo.</string>
     <string name="duration_seconds">~%1$d s</string>
     <string name="duration_minutes">~%1$d min</string>
     <string name="scripts_new">Novo roteiro</string>
