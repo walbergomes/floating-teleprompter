@@ -76,6 +76,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun onMirroredChange(mirrored: Boolean) {
+        edit { it.copy(mirrored = mirrored) }
+        onEditFinished()
+    }
+
     fun onTextColorSelected(argb: Int) {
         edit { it.copy(textColorArgb = argb) }
         onEditFinished()

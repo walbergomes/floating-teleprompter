@@ -114,6 +114,17 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun mirroring_isSavedImmediately() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.onMirroredChange(true)
+        runCurrent()
+
+        assertTrue(preferences.readingPreferences.value.mirrored)
+        assertTrue(viewModel.shown().mirrored)
+    }
+
+    @Test
     fun releasingWithoutChanges_doesNotWrite() = runTest {
         val viewModel = createViewModel()
 
