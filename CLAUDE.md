@@ -103,8 +103,8 @@ app/
 - Flags base: `FLAG_NOT_FOCUSABLE` (a janela **não pode roubar o foco** do app de câmera) + `FLAG_LAYOUT_NO_LIMITS` quando necessário.
 - Posição padrão: **faixa no topo da tela**, perto da câmera frontal, respeitando notch e cutout (`displayCutout`).
 - Arrastável e redimensionável; posição e tamanho salvos no DataStore.
-- Criada via `WindowContext` (Android 11+) com `fitInsetsTypes = 0` e cutout mode `ALWAYS`: coordenadas relativas à tela inteira; quem mantém a janela fora das barras e da câmera é a área segura (`OverlayGeometry`).
-- Arrastar/redimensionar por alças dedicadas, usando coordenadas **absolutas** (`MotionEvent.rawX/rawY`): coordenadas relativas à janela mudam enquanto ela se move sob o dedo.
+- Criada via `WindowContext` (Android 11+) com `fitInsetsTypes = 0` e cutout mode `ALWAYS`: coordenadas relativas à tela inteira. Abre por padrão logo abaixo da câmera; o usuário pode levá-la até o topo e as laterais (inclusive sobre a câmera), mas **não sobre a barra de navegação** (as alças ficam embaixo da janela e disparariam o gesto de início). Regras puras em `OverlayGeometry`.
+- Mover/redimensionar no **modo ajustar** (botão ⤢): dois botões quadrados nos cantos de baixo, **recuados 48 dp das laterais da janela** (fora da faixa do gesto de voltar do Android, que tira o usuário do app de câmera), mais Restaurar/Pronto sobre o texto. Usam coordenadas **absolutas** (`MotionEvent.rawX/rawY`): coordenadas relativas à janela mudam enquanto ela se move sob o dedo.
 - Fundo semitransparente configurável.
 
 ### Toques (Android 12+)
@@ -162,7 +162,7 @@ Preferências de leitura (DataStore, arquivo `reading_preferences`):
 Posição/tamanho do overlay (DataStore separado, arquivo `overlay_window`):
 - Em **dp**, a partir do canto superior esquerdo da tela, **separados por orientação**: `overlayPortraitX/Y/Width/Height` e `overlayLandscapeX/Y/Width/Height`.
 - Salvos quando o usuário solta a alça (não a cada movimento). Ausentes = posição padrão (faixa no topo, logo abaixo da câmera).
-- Sempre ajustados à **área segura** antes de usar (tela menos barra de status, barra de navegação e cutout), com tamanho mínimo de 300 × 100 dp.
+- Sempre ajustados à área permitida antes de usar (a tela menos a barra de navegação), com tamanho mínimo de 300 × 100 dp.
 
 ---
 
@@ -175,6 +175,13 @@ Entregue em 9 etapas (um branch/PR por etapa) e validada no Galaxy S23.
 - Overlay com texto rolando, play/pause, velocidade, arrastar e redimensionar.
 - Foreground Service com notificação e ações.
 - Preferências de leitura persistidas, com tela de configurações (prévia ao vivo, status das permissões, restaurar posição da janela).
+
+### Fase 1.5 — UI/UX (estilo Estúdio)
+Mockups: canvas "Teleprompter UI/UX" (direção A · Estúdio escolhida para todas as telas). Sempre escuro, cores Material You.
+- **Linha de leitura** a ~1/3 da altura do texto: o texto começa nela (folga acima), toda linha leva o mesmo tempo para sumir depois de lida e a rolagem para com a última linha nela. Texto já lido e o próximo ficam esmaecidos.
+- **Modo ajustar** (botão ⤢): botão de mover no canto inferior esquerdo e de redimensionar no direito (o canto acompanha o dedo; largura sempre centralizada), mais Restaurar/Pronto. **Nenhuma alça perto das bordas da tela**: lá o Android captura o gesto de voltar e o usuário sai do app de câmera. Área das alças excluída dos gestos do sistema como segurança. A posição é salva ao soltar uma alça e no Pronto.
+- Janela: barra de progresso, play em destaque, velocidade como **multiplicador** (1,0× = 30 dp/s, passos de 0,1×), tocar no texto pausa/retoma, controles somem 2 s depois do play, vibração nos botões.
+- Telas: lista em linhas (sem cartões) com duração estimada (~150 palavras/min) e busca; editor sem bordas com palavras/duração e botão Iniciar; configurações na mesma linguagem.
 
 ### Fase 2
 - Espelhamento do texto (para teleprompter físico com vidro/espelho). A preferência `mirrored` já existe no DataStore; falta expor nas configurações e aplicar no overlay.
