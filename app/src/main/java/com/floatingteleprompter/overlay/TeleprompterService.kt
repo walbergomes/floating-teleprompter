@@ -125,7 +125,8 @@ class TeleprompterService : LifecycleService() {
     private fun OverlayRoot() {
         val content = session.content.collectAsStateWithLifecycle().value ?: return
         val scrollState = session.scrollState.collectAsStateWithLifecycle()
-        TeleprompterTheme(darkTheme = true, dynamicColor = false) {
+        // Same Material You colors as the app.
+        TeleprompterTheme(darkTheme = true, dynamicColor = true) {
             OverlayContent(
                 state = content,
                 scrollState = scrollState,

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,16 +27,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingteleprompter.R
@@ -137,13 +146,32 @@ private fun ScrollingText(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    Box(modifier = modifier.clipToBounds()) {
+    val textStyle = preferences.teleprompterTextStyle()
+    val lineHeightPx = with(density) { textStyle.lineHeight.toPx() }
+    var viewportHeightPx by remember { mutableIntStateOf(0) }
+    // The eyes rest on the reading line, a third of the way down. The text starts on it, so every line
+    // (the first one included) still has room to travel before leaving through the top.
+    val readingLinePx = viewportHeightPx * READING_LINE_FRACTION
+    val markerColor = MaterialTheme.colorScheme.primary
+
+    Box(
+        modifier = modifier
+            .clipToBounds()
+            .onSizeChanged { viewportHeightPx = it.height }
+            // Dims what was already read (above) and what is still to come (below) the reading line.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                readingLineMask(size.height, readingLinePx, lineHeightPx)?.let {
+                    drawRect(brush = it, blendMode = BlendMode.DstIn)
+                }
+            },
+    ) {
         Text(
             text = text,
-            style = preferences.teleprompterTextStyle(),
+            style = textStyle,
             onTextLayout = { layout ->
-                // The reader's eyes stay at the top of the window (next to the camera), so the text can
-                // scroll until its last line reaches the top.
+                // Scrolling stops when the last line reaches the reading line.
                 val lastLineTopPx = layout.getLineTop(layout.lineCount - 1)
                 onMaxOffsetChange(with(density) { lastLineTopPx.toDp().value })
             },
@@ -152,9 +180,45 @@ private fun ScrollingText(
                 .wrapContentHeight(align = Alignment.Top, unbounded = true)
                 // Read in the draw phase only: scrolling redraws the layer instead of recomposing.
                 .graphicsLayer { translationY = -offsetDp().dp.toPx() }
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(
+                    start = TEXT_START_PADDING,
+                    end = 16.dp,
+                    top = with(density) { readingLinePx.toDp() },
+                    bottom = 8.dp,
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        x = READING_MARKER_START.roundToPx(),
+                        y = (readingLinePx + lineHeightPx * 0.15f).roundToInt(),
+                    )
+                }
+                .size(width = 4.dp, height = with(density) { (lineHeightPx * 0.7f).toDp() })
+                .background(markerColor, RoundedCornerShape(2.dp)),
         )
     }
+}
+
+/**
+ * Alpha mask in viewport coordinates: full opacity on the reading line, dimmer for the text already read
+ * above it and slightly dim for the text still to come below it. Null until the viewport is measured.
+ */
+private fun readingLineMask(height: Float, readingLine: Float, lineHeight: Float): Brush? {
+    if (height <= 0f) return null
+    val fade = lineHeight * 0.25f
+    fun at(y: Float) = (y / height).coerceIn(0f, 1f)
+    return Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0.12f),
+        at(readingLine - fade) to Color.Black.copy(alpha = 0.35f),
+        at(readingLine) to Color.Black,
+        at(readingLine + lineHeight) to Color.Black,
+        at(readingLine + lineHeight + fade) to Color.Black.copy(alpha = 0.6f),
+        1f to Color.Black.copy(alpha = 0.45f),
+        startY = 0f,
+        endY = height,
+    )
 }
 
 @Composable
@@ -282,6 +346,11 @@ private fun OverlayIconButton(
 }
 
 private val CONTROLS_HEIGHT = 44.dp
+
+/** Where the reading line sits, as a fraction of the text area height. */
+private const val READING_LINE_FRACTION = 1f / 3f
+private val READING_MARKER_START = 8.dp
+private val TEXT_START_PADDING = 24.dp
 
 // Compact controls so the window can be narrower than the screen (minimum width 300 dp).
 private val BUTTON_SIZE = 40.dp
