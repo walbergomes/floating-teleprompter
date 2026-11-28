@@ -54,6 +54,18 @@ class DataStoreOverlayBoundsRepositoryTest {
     }
 
     @Test
+    fun clearBounds_forgetsBothOrientations() = runTest {
+        val repository = DataStoreOverlayBoundsRepository(createDataStore())
+        repository.saveBounds(ScreenOrientation.Portrait, OverlayBounds(0f, 30f, 400f, 200f))
+        repository.saveBounds(ScreenOrientation.Landscape, OverlayBounds(100f, 10f, 500f, 150f))
+
+        repository.clearBounds()
+
+        assertNull(repository.getBounds(ScreenOrientation.Portrait))
+        assertNull(repository.getBounds(ScreenOrientation.Landscape))
+    }
+
+    @Test
     fun incompleteBounds_areIgnored() = runTest {
         val dataStore = createDataStore()
         dataStore.edit { it[floatPreferencesKey("overlayPortraitX")] = 10f }

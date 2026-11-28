@@ -1,7 +1,10 @@
 package com.floatingteleprompter.ui.settings
 
+import com.floatingteleprompter.domain.model.OverlayBounds
 import com.floatingteleprompter.domain.model.ReadingPreferences
+import com.floatingteleprompter.domain.model.ScreenOrientation
 import com.floatingteleprompter.testing.FakeAppPermissions
+import com.floatingteleprompter.testing.FakeOverlayBoundsRepository
 import com.floatingteleprompter.testing.FakeReadingPreferencesRepository
 import com.floatingteleprompter.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,9 +27,10 @@ class SettingsViewModelTest {
     private val stored = ReadingPreferences(fontSizeSp = 28, backgroundOpacity = 0.7f)
     private val preferences = FakeReadingPreferencesRepository(stored)
     private val permissions = FakeAppPermissions(overlayGranted = true, notificationsEnabled = false)
+    private val overlayBounds = FakeOverlayBoundsRepository()
 
     /** Creates the ViewModel with its state collected, like the screen does. */
-    private fun TestScope.createViewModel() = SettingsViewModel(preferences, permissions).also { viewModel ->
+    private fun TestScope.createViewModel() = SettingsViewModel(preferences, permissions, overlayBounds).also { viewModel ->
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
     }
@@ -90,6 +94,23 @@ class SettingsViewModelTest {
 
         assertFalse(viewModel.uiState.value!!.overlayGranted)
         assertTrue(viewModel.uiState.value!!.notificationsEnabled)
+    }
+
+    @Test
+    fun resetWindowPosition_forgetsBothOrientationsAndConfirmsOnce() = runTest {
+        overlayBounds.savedBounds[ScreenOrientation.Portrait] = OverlayBounds(0f, 30f, 400f, 200f)
+        overlayBounds.savedBounds[ScreenOrientation.Landscape] = OverlayBounds(100f, 10f, 500f, 150f)
+        val viewModel = createViewModel()
+
+        viewModel.onResetWindowPosition()
+        runCurrent()
+
+        assertTrue(overlayBounds.savedBounds.isEmpty())
+        assertTrue(viewModel.uiState.value!!.windowPositionReset)
+
+        viewModel.onWindowPositionResetShown()
+        runCurrent()
+        assertFalse(viewModel.uiState.value!!.windowPositionReset)
     }
 
     @Test

@@ -21,8 +21,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,6 +33,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +92,8 @@ fun SettingsScreen(
         onTextColorSelected = viewModel::onTextColorSelected,
         onOpenOverlaySettings = { context.openOverlayPermissionSettings() },
         onOpenNotificationSettings = { context.openNotificationSettings() },
+        onResetWindowPosition = viewModel::onResetWindowPosition,
+        onWindowPositionResetShown = viewModel::onWindowPositionResetShown,
     )
 }
 
@@ -104,10 +110,22 @@ fun SettingsContent(
     onTextColorSelected: (Int) -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onResetWindowPosition: () -> Unit,
+    onWindowPositionResetShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resetMessage = stringResource(R.string.settings_window_reset_done)
+    LaunchedEffect(uiState?.windowPositionReset) {
+        if (uiState?.windowPositionReset == true) {
+            snackbarHostState.showSnackbar(resetMessage)
+            onWindowPositionResetShown()
+        }
+    }
+
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
@@ -208,6 +226,16 @@ fun SettingsContent(
                 granted = state.notificationsEnabled,
                 onOpenSettings = onOpenNotificationSettings,
             )
+
+            SectionTitle(stringResource(R.string.settings_section_window))
+            Text(
+                text = stringResource(R.string.settings_window_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = onResetWindowPosition) {
+                Text(stringResource(R.string.settings_reset_window))
+            }
         }
     }
 }
@@ -377,6 +405,8 @@ private fun SettingsPreview() {
             onTextColorSelected = {},
             onOpenOverlaySettings = {},
             onOpenNotificationSettings = {},
+            onResetWindowPosition = {},
+            onWindowPositionResetShown = {},
         )
     }
 }

@@ -40,4 +40,15 @@ class DataStoreOverlayBoundsRepository @Inject constructor(
             it[keys.height] = bounds.heightDp
         }
     }
+
+    override suspend fun clearBounds() {
+        dataStore.edit { preferences ->
+            ScreenOrientation.entries.map(OverlayBoundsKeys::of).forEach { keys ->
+                preferences.remove(keys.x)
+                preferences.remove(keys.y)
+                preferences.remove(keys.width)
+                preferences.remove(keys.height)
+            }
+        }
+    }
 }

@@ -10,4 +10,7 @@ interface OverlayBoundsRepository {
     suspend fun getBounds(orientation: ScreenOrientation): OverlayBounds?
 
     suspend fun saveBounds(orientation: ScreenOrientation, bounds: OverlayBounds)
+
+    /** Forgets both orientations, so the window opens at its default place again. */
+    suspend fun clearBounds()
 }
