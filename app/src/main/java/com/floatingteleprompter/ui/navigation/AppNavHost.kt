@@ -12,6 +12,7 @@ import androidx.navigation.toRoute
 import com.floatingteleprompter.ui.onboarding.OnboardingScreen
 import com.floatingteleprompter.ui.scripts.ScriptEditorScreen
 import com.floatingteleprompter.ui.scripts.ScriptListScreen
+import com.floatingteleprompter.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -25,6 +26,9 @@ data object NewScriptDestination
 
 @Serializable
 data class EditScriptDestination(val scriptId: Long)
+
+@Serializable
+data object SettingsDestination
 
 /**
  * @param startWithOnboarding true when a required permission is missing at launch; the onboarding then
@@ -55,6 +59,7 @@ fun AppNavHost(
                 onScriptClick = { id ->
                     if (entry.isResumed()) navController.navigate(EditScriptDestination(id))
                 },
+                onSettingsClick = dropUnlessResumed { navController.navigate(SettingsDestination) },
             )
         }
         composable<NewScriptDestination> { entry ->
@@ -68,6 +73,9 @@ fun AppNavHost(
                 scriptId = entry.toRoute<EditScriptDestination>().scriptId,
                 onClose = { navController.popBackStackFrom(entry) },
             )
+        }
+        composable<SettingsDestination> { entry ->
+            SettingsScreen(onBack = { navController.popBackStackFrom(entry) })
         }
     }
 }

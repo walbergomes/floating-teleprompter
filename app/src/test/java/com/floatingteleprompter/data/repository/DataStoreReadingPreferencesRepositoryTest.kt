@@ -104,6 +104,34 @@ class DataStoreReadingPreferencesRepositoryTest {
     }
 
     @Test
+    fun save_writesEveryPreferenceAndClampsOutOfRangeValues() = runTest {
+        val repository = createRepository()
+
+        repository.save(
+            ReadingPreferences(
+                fontSizeSp = 1_000,
+                scrollSpeedDpPerSecond = 42f,
+                textColorArgb = 0xFF81D4FA.toInt(),
+                backgroundOpacity = -1f,
+                mirrored = true,
+                countdownSeconds = 4,
+            ),
+        )
+
+        assertEquals(
+            ReadingPreferences(
+                fontSizeSp = ReadingPreferences.FONT_SIZE_SP_RANGE.last,
+                scrollSpeedDpPerSecond = 42f,
+                textColorArgb = 0xFF81D4FA.toInt(),
+                backgroundOpacity = 0f,
+                mirrored = true,
+                countdownSeconds = 4,
+            ),
+            repository.readingPreferences.first(),
+        )
+    }
+
+    @Test
     fun readingPreferences_emitsOnlyWhenAValueActuallyChanges() = runTest {
         val repository = createRepository()
 

@@ -28,4 +28,8 @@ class FakeReadingPreferencesRepository(
     override suspend fun setMirrored(mirrored: Boolean) = preferences.update { it.copy(mirrored = mirrored) }
 
     override suspend fun setCountdownSeconds(seconds: Int) = preferences.update { it.copy(countdownSeconds = seconds) }
+
+    override suspend fun save(preferences: ReadingPreferences) {
+        this.preferences.value = preferences
+    }
 }
