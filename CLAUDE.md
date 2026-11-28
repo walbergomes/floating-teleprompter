@@ -200,7 +200,9 @@ Entregue em 3 etapas (espelhar, importar, marcadores e pausas) e validada no Gal
   - Qualquer outro `[texto]`: lembrete (outra cor, itálico), não conta na duração estimada; pausas com tempo somam.
   - Editor: botões inserem `[pausa]`, `[pausa 3s]` e `[lembrete]` no cursor (o lembrete já vem selecionado para digitar por cima).
 
-### Fase 2.5 — Modo tela cheia
+### Fase 2.5 — Modo tela cheia ✅ concluída
+Entregue em 3 etapas (tela cheia básica, fonte/velocidade/orientação próprias, botões de volume) e validada no Galaxy S23.
+
 Para quando o celular fica fixo só como teleprompter (ex.: embaixo de um vidro refletor) e outra câmera grava. É uma tela do próprio app: sem overlay, sem Foreground Service e sem permissão de sobreposição. Reaproveita a sessão, a rolagem, a linha de leitura, os marcadores e o espelhar da janela flutuante (pacote `teleprompter/`).
 - **Etapa 1 — Tela cheia básica:** o ▶ da lista e o "Iniciar" do editor perguntam o modo (folha com "Janela flutuante" e "Tela cheia"). Tela imersiva (sem barras do sistema), sempre ligada, fundo preto e texto fora da área da câmera. Mesmos controles da janela (somem 2 s depois do play) e tocar no texto pausa/retoma. Sair pelo ✕ ou pelo voltar. Abrir a tela cheia fecha a janela flutuante, e sair do app pausa a leitura.
 - **Etapa 2 — Ajustes do modo:** fonte própria (padrão 56 sp, de 28 a 120, passos de 4) e velocidade própria (padrão 1,5×), porque texto maior pede outra velocidade. A fonte e a orientação (Automática / Retrato / Paisagem) são ajustadas no painel "Aa" da própria tela cheia, para ver o tamanho real de longe; abrir o painel pausa a leitura. Travar a orientação evita que o celular deitado embaixo do vidro gire sozinho.
