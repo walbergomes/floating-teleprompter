@@ -3,11 +3,13 @@ package com.floatingteleprompter.ui.scripts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floatingteleprompter.data.repository.ScriptRepository
-import com.floatingteleprompter.domain.model.ScriptStats
+import com.floatingteleprompter.domain.model.ScriptMarkup
 import com.floatingteleprompter.overlay.TeleprompterLauncher
 import com.floatingteleprompter.permissions.AppPermissions
 import dagger.assisted.Assisted
@@ -20,7 +22,8 @@ data class ScriptEditorUiState(
     val isNewScript: Boolean,
     val isLoading: Boolean = false,
     val title: String = "",
-    val content: String = "",
+    /** The text with its selection and IME composition, so markers can be inserted at the cursor. */
+    val contentField: TextFieldValue = TextFieldValue(""),
     /** Values currently stored in the database, used to detect unsaved changes. */
     val savedTitle: String = "",
     val savedContent: String = "",
@@ -30,6 +33,8 @@ data class ScriptEditorUiState(
     /** Shown after trying to start the teleprompter without the overlay permission. */
     val showOverlayPermissionDialog: Boolean = false,
 ) {
+    val content: String get() = contentField.text
+
     val hasUnsavedChanges: Boolean
         get() = title != savedTitle || content != savedContent
 
@@ -40,9 +45,20 @@ data class ScriptEditorUiState(
     val canStart: Boolean
         get() = !isLoading && !isSaving && content.isNotBlank()
 
-    val wordCount: Int get() = ScriptStats.wordCount(content)
+    /** Words read aloud (markers excluded). */
+    val wordCount: Int get() = ScriptMarkup.parse(content).spokenWordCount
 
-    val estimatedSeconds: Int get() = ScriptStats.estimatedSeconds(wordCount)
+    /** Speaking time plus timed pauses. */
+    val estimatedSeconds: Int get() = ScriptMarkup.parse(content).estimatedSeconds
+}
+
+/** Markers the editor inserts at the cursor. */
+enum class EditorMarker(val text: String) {
+    Pause("[pausa]"),
+    TimedPause("[pausa 3s]"),
+
+    /** Inserted with its placeholder word selected, so the user types right over it. */
+    Reminder("[lembrete]"),
 }
 
 /**
@@ -72,7 +88,7 @@ class ScriptEditorViewModel @AssistedInject constructor(
             isNewScript = currentScriptId == null,
             isLoading = currentScriptId != null,
             title = savedStateHandle[KEY_DRAFT_TITLE] ?: "",
-            content = savedStateHandle[KEY_DRAFT_CONTENT] ?: "",
+            contentField = (savedStateHandle.get<String>(KEY_DRAFT_CONTENT) ?: "").asFieldWithCursorAtEnd(),
         ),
     )
         private set
@@ -86,9 +102,31 @@ class ScriptEditorViewModel @AssistedInject constructor(
         saveDraft(KEY_DRAFT_TITLE, title)
     }
 
-    fun onContentChange(content: String) {
-        uiState = uiState.copy(content = content)
-        saveDraft(KEY_DRAFT_CONTENT, content)
+    fun onContentChange(content: String) = onContentFieldChange(content.asFieldWithCursorAtEnd())
+
+    fun onContentFieldChange(field: TextFieldValue) {
+        uiState = uiState.copy(contentField = field)
+        saveDraft(KEY_DRAFT_CONTENT, field.text)
+    }
+
+    /**
+     * Inserts [marker] at the cursor (replacing any selected text), separated from the surrounding words by
+     * spaces. The cursor ends after it, except for a reminder, whose placeholder word is selected.
+     */
+    fun insertMarker(marker: EditorMarker) {
+        val field = uiState.contentField
+        val before = field.text.substring(0, field.selection.min)
+        val after = field.text.substring(field.selection.max)
+        val prefix = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+        val suffix = if (after.isNotEmpty() && !after.first().isWhitespace()) " " else ""
+        val markerStart = before.length + prefix.length
+        val markerEnd = markerStart + marker.text.length
+        val selection = if (marker == EditorMarker.Reminder) {
+            TextRange(markerStart + 1, markerEnd - 1) // inside the brackets
+        } else {
+            TextRange(markerEnd + suffix.length)
+        }
+        onContentFieldChange(TextFieldValue(before + prefix + marker.text + suffix + after, selection))
     }
 
     /** Saves and closes the editor. */
@@ -161,7 +199,7 @@ class ScriptEditorViewModel @AssistedInject constructor(
                     isLoading = false,
                     // A restored draft wins over the stored version, which is kept to detect changes.
                     title = savedStateHandle[KEY_DRAFT_TITLE] ?: script.title,
-                    content = savedStateHandle[KEY_DRAFT_CONTENT] ?: script.content,
+                    contentField = (savedStateHandle[KEY_DRAFT_CONTENT] ?: script.content).asFieldWithCursorAtEnd(),
                     savedTitle = script.title,
                     savedContent = script.content,
                 )
@@ -178,6 +216,8 @@ class ScriptEditorViewModel @AssistedInject constructor(
             savedStateHandle.remove<String>(key)
         }
     }
+
+    private fun String.asFieldWithCursorAtEnd() = TextFieldValue(this, TextRange(length))
 
     @AssistedFactory
     interface Factory {

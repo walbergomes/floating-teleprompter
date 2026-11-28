@@ -10,6 +10,7 @@ class PlaybackActionTest {
     fun notificationOffersPause_whileScrollingOrCountingDown() {
         assertEquals(PlaybackAction.Pause, PlaybackAction.of(ScrollPhase.Playing))
         assertEquals(PlaybackAction.Pause, PlaybackAction.of(ScrollPhase.CountingDown))
+        assertEquals(PlaybackAction.Pause, PlaybackAction.of(ScrollPhase.Holding))
     }
 
     @Test

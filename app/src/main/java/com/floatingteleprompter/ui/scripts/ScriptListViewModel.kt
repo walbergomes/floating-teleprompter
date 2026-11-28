@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floatingteleprompter.data.repository.ScriptRepository
 import com.floatingteleprompter.domain.model.Script
-import com.floatingteleprompter.domain.model.ScriptStats
+import com.floatingteleprompter.domain.model.ScriptMarkup
 import com.floatingteleprompter.importing.ImportResult
 import com.floatingteleprompter.importing.ScriptImporter
 import com.floatingteleprompter.overlay.TeleprompterLauncher
@@ -121,7 +121,8 @@ internal fun Script.toListItem() = ScriptListItem(
     title = title,
     preview = content.replace(whitespace, " ").trim().truncate(PREVIEW_MAX_LENGTH),
     updatedAt = updatedAt,
-    estimatedSeconds = ScriptStats.estimatedSeconds(ScriptStats.wordCount(content)),
+    // Reminders are not read aloud; timed pauses add their seconds.
+    estimatedSeconds = ScriptMarkup.parse(content).estimatedSeconds,
 )
 
 /** Case- and accent-insensitive search in the title and the text ("camera" finds "câmera"). */

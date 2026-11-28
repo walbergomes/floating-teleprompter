@@ -20,7 +20,7 @@ internal enum class PlaybackAction(@StringRes val label: Int, @DrawableRes val i
 
     companion object {
         fun of(phase: ScrollPhase): PlaybackAction = when (phase) {
-            ScrollPhase.Playing, ScrollPhase.CountingDown -> Pause
+            ScrollPhase.Playing, ScrollPhase.CountingDown, ScrollPhase.Holding -> Pause
             ScrollPhase.Paused -> Resume
             ScrollPhase.Ready, ScrollPhase.Finished -> Start
         }
