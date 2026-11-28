@@ -2,6 +2,7 @@ package com.floatingteleprompter.data.repository
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.cash.turbine.test
+import com.floatingteleprompter.domain.model.FullScreenOrientation
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -42,6 +43,9 @@ class DataStoreReadingPreferencesRepositoryTest {
         repository.setBackgroundOpacity(0.25f)
         repository.setMirrored(true)
         repository.setCountdownSeconds(5)
+        repository.adjustFullScreenFontSizeSp(8)
+        repository.setFullScreenScrollSpeed(70f)
+        repository.setFullScreenOrientation(FullScreenOrientation.Landscape)
 
         assertEquals(
             ReadingPreferences(
@@ -51,6 +55,9 @@ class DataStoreReadingPreferencesRepositoryTest {
                 backgroundOpacity = 0.25f,
                 mirrored = true,
                 countdownSeconds = 5,
+                fullScreenFontSizeSp = ReadingPreferences.DEFAULT_FULL_SCREEN_FONT_SIZE_SP + 8,
+                fullScreenScrollSpeedDpPerSecond = 70f,
+                fullScreenOrientation = FullScreenOrientation.Landscape,
             ),
             repository.readingPreferences.first(),
         )
@@ -104,6 +111,37 @@ class DataStoreReadingPreferencesRepositoryTest {
     }
 
     @Test
+    fun adjustFullScreenFontSizeSp_addsUpQuickStepsAndClampsToAllowedRange() = runTest {
+        val repository = createRepository()
+        val range = ReadingPreferences.FULL_SCREEN_FONT_SIZE_SP_RANGE
+
+        repository.adjustFullScreenFontSizeSp(4)
+        repository.adjustFullScreenFontSizeSp(4)
+        assertEquals(
+            ReadingPreferences.DEFAULT_FULL_SCREEN_FONT_SIZE_SP + 8,
+            repository.readingPreferences.first().fullScreenFontSizeSp,
+        )
+
+        repository.adjustFullScreenFontSizeSp(-1_000)
+        assertEquals(range.first, repository.readingPreferences.first().fullScreenFontSizeSp)
+
+        repository.adjustFullScreenFontSizeSp(1_000)
+        assertEquals(range.last, repository.readingPreferences.first().fullScreenFontSizeSp)
+    }
+
+    @Test
+    fun setFullScreenScrollSpeed_clampsToAllowedRange() = runTest {
+        val repository = createRepository()
+        val range = ReadingPreferences.SCROLL_SPEED_DP_PER_SECOND_RANGE
+
+        repository.setFullScreenScrollSpeed(0f)
+        assertEquals(range.start, repository.readingPreferences.first().fullScreenScrollSpeedDpPerSecond)
+
+        repository.setFullScreenScrollSpeed(10_000f)
+        assertEquals(range.endInclusive, repository.readingPreferences.first().fullScreenScrollSpeedDpPerSecond)
+    }
+
+    @Test
     fun save_writesEveryPreferenceAndClampsOutOfRangeValues() = runTest {
         val repository = createRepository()
 
@@ -115,6 +153,9 @@ class DataStoreReadingPreferencesRepositoryTest {
                 backgroundOpacity = -1f,
                 mirrored = true,
                 countdownSeconds = 4,
+                fullScreenFontSizeSp = 1,
+                fullScreenScrollSpeedDpPerSecond = 80f,
+                fullScreenOrientation = FullScreenOrientation.Portrait,
             ),
         )
 
@@ -126,6 +167,9 @@ class DataStoreReadingPreferencesRepositoryTest {
                 backgroundOpacity = 0f,
                 mirrored = true,
                 countdownSeconds = 4,
+                fullScreenFontSizeSp = ReadingPreferences.FULL_SCREEN_FONT_SIZE_SP_RANGE.first,
+                fullScreenScrollSpeedDpPerSecond = 80f,
+                fullScreenOrientation = FullScreenOrientation.Portrait,
             ),
             repository.readingPreferences.first(),
         )
