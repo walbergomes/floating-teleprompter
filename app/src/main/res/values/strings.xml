@@ -42,8 +42,9 @@
     <!-- Janela flutuante e notificação -->
     <string name="overlay_close">Fechar teleprompter</string>
     <string name="overlay_restart">Voltar ao início</string>
-    <string name="overlay_move">Mover janela</string>
-    <string name="overlay_resize">Redimensionar janela</string>
+    <string name="overlay_adjust">Ajustar janela</string>
+    <string name="overlay_adjust_hint">Arraste a janela para mover</string>
+    <string name="overlay_adjust_resize">Redimensionar: para cima e para baixo muda a altura, para os lados muda a largura</string>
     <string name="overlay_speed_down">Diminuir velocidade</string>
     <string name="overlay_speed_up">Aumentar velocidade</string>
     <string name="overlay_speed_description">Velocidade: %1$d</string>
@@ -87,6 +88,8 @@
     <string name="action_open_settings">Abrir configurações</string>
     <string name="action_continue">Continuar</string>
     <string name="action_close">Fechar</string>
+    <string name="action_restore">Restaurar</string>
+    <string name="action_done">Pronto</string>
     <string name="action_play">Iniciar</string>
     <string name="action_pause">Pausar</string>
     <string name="action_resume">Retomar</string>

@@ -1,13 +1,11 @@
 package com.floatingteleprompter.overlay
 
-import android.view.MotionEvent
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -42,7 +39,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -78,11 +74,11 @@ fun OverlayContent(
     onSpeedDown: () -> Unit,
     onSpeedUp: () -> Unit,
     onClose: () -> Unit,
-    onMove: (dx: Float, dy: Float) -> Unit,
-    onResize: (dWidth: Float, dHeight: Float) -> Unit,
-    onWindowGestureEnd: () -> Unit,
+    windowActions: OverlayWindowActions,
     modifier: Modifier = Modifier,
 ) {
+    var adjusting by remember { mutableStateOf(false) }
+
     // Derived values recompose only when they change, not on every scrolled frame.
     val needsFrames by remember(scrollState) { derivedStateOf { scrollState.value.needsFrames } }
     val countdown by remember(scrollState) { derivedStateOf { scrollState.value.countdownSecondsLeft } }
@@ -106,6 +102,16 @@ fun OverlayContent(
                 shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
             ),
     ) {
+        if (adjusting) {
+            AdjustModeLayer(
+                actions = windowActions,
+                onDone = {
+                    adjusting = false
+                    windowActions.onDone()
+                },
+            )
+            return@Column
+        }
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -129,10 +135,11 @@ fun OverlayContent(
             onSpeedDown = onSpeedDown,
             onSpeedUp = onSpeedUp,
             onTogglePlayPause = onTogglePlayPause,
+            onAdjust = {
+                windowActions.onAdjustStart()
+                adjusting = true
+            },
             onClose = onClose,
-            onMove = onMove,
-            onResize = onResize,
-            onWindowGestureEnd = onWindowGestureEnd,
         )
     }
 }
@@ -244,10 +251,8 @@ private fun OverlayControls(
     onSpeedDown: () -> Unit,
     onSpeedUp: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    onAdjust: () -> Unit,
     onClose: () -> Unit,
-    onMove: (Float, Float) -> Unit,
-    onResize: (Float, Float) -> Unit,
-    onWindowGestureEnd: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -255,8 +260,7 @@ private fun OverlayControls(
             .height(CONTROLS_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Dedicated handles, so a tap on a button never turns into moving the window by accident.
-        WindowHandle(R.drawable.ic_drag_indicator, stringResource(R.string.overlay_move), onMove, onWindowGestureEnd)
+        Spacer(Modifier.width(4.dp))
         OverlayIconButton(R.drawable.ic_replay, stringResource(R.string.overlay_restart), onRestart)
         OverlayIconButton(R.drawable.ic_remove, stringResource(R.string.overlay_speed_down), onSpeedDown)
         val speedDescription = stringResource(R.string.overlay_speed_description, speedDpPerSecond)
@@ -277,56 +281,11 @@ private fun OverlayControls(
             onClick = onTogglePlayPause,
         )
         Spacer(Modifier.weight(1f))
+        // Moving/resizing lives in a separate mode: no drag handle near the screen edges, where Android's
+        // back gesture would take the drag and leave the camera app.
+        OverlayIconButton(R.drawable.ic_open_in_full, stringResource(R.string.overlay_adjust), onAdjust)
         OverlayIconButton(R.drawable.ic_close, stringResource(R.string.overlay_close), onClose)
-        WindowHandle(R.drawable.ic_resize_grip, stringResource(R.string.overlay_resize), onResize, onWindowGestureEnd)
-    }
-}
-
-/**
- * Reports finger movement in absolute screen pixels (MotionEvent raw coordinates). Positions relative to the
- * window would shift as the window itself moves under the finger, making it lag behind and jitter.
- */
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun WindowHandle(
-    @DrawableRes iconRes: Int,
-    contentDescription: String,
-    onDrag: (dx: Float, dy: Float) -> Unit,
-    onDragEnd: () -> Unit,
-) {
-    val lastPosition = remember { FloatArray(2) }
-    Box(
-        modifier = Modifier
-            .width(HANDLE_WIDTH)
-            .fillMaxHeight()
-            .semantics { this.contentDescription = contentDescription }
-            .pointerInteropFilter { event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        lastPosition[0] = event.rawX
-                        lastPosition[1] = event.rawY
-                        true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        onDrag(event.rawX - lastPosition[0], event.rawY - lastPosition[1])
-                        lastPosition[0] = event.rawX
-                        lastPosition[1] = event.rawY
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        onDragEnd()
-                        true
-                    }
-                    else -> false
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.7f),
-        )
+        Spacer(Modifier.width(4.dp))
     }
 }
 
@@ -354,7 +313,6 @@ private val TEXT_START_PADDING = 24.dp
 
 // Compact controls so the window can be narrower than the screen (minimum width 300 dp).
 private val BUTTON_SIZE = 40.dp
-private val HANDLE_WIDTH = 28.dp
 
 @Preview(widthDp = 400, heightDp = 200)
 @Composable
@@ -373,8 +331,6 @@ private fun OverlayContentPreview() {
         onSpeedDown = {},
         onSpeedUp = {},
         onClose = {},
-        onMove = { _, _ -> },
-        onResize = { _, _ -> },
-        onWindowGestureEnd = {},
+        windowActions = OverlayWindowActions({}, { _, _ -> }, { _, _ -> }, {}, {}),
     )
 }

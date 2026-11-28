@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -137,14 +138,21 @@ class TeleprompterService : LifecycleService() {
                 onSpeedDown = session::decreaseSpeed,
                 onSpeedUp = session::increaseSpeed,
                 onClose = ::stopSelf,
-                onMove = overlayWindowManager::moveBy,
-                onResize = overlayWindowManager::resizeBy,
-                onWindowGestureEnd = ::saveWindowBounds,
+                windowActions = remember {
+                    OverlayWindowActions(
+                        // Nothing scrolls away while the user is busy adjusting the window.
+                        onAdjustStart = session::pause,
+                        onMove = overlayWindowManager::moveBy,
+                        onResize = overlayWindowManager::resizeCenteredBy,
+                        onRestore = { overlayWindowManager.setBounds(null) },
+                        onDone = ::saveWindowBounds,
+                    )
+                },
             )
         }
     }
 
-    /** Saved when the finger is lifted, not on every move. */
+    /** Saved when the user taps "Pronto" in the adjust mode, not on every move. */
     private fun saveWindowBounds() {
         val orientation = overlayWindowManager.orientation
         val bounds = overlayWindowManager.currentBounds()

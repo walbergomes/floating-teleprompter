@@ -105,9 +105,9 @@ class OverlayWindowManager(context: Context) {
         updateLayout()
     }
 
-    /** Follows a drag on the bottom-right resize handle, in screen pixels. */
-    fun resizeBy(dWidth: Float, dHeight: Float) {
-        rect = geometry.resize(rect, dWidth, dHeight, safeArea())
+    /** Follows a drag on the resize knob, in screen pixels; the window stays horizontally centered. */
+    fun resizeCenteredBy(dWidth: Float, dHeight: Float) {
+        rect = geometry.resizeCentered(rect, dWidth, dHeight, safeArea())
         updateLayout()
     }
 

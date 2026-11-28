@@ -32,18 +32,26 @@ class OverlayGeometryTest {
     }
 
     @Test
-    fun resize_keepsTheTopLeftCornerAndGrowsTowardsTheFinger() {
-        val rect = WindowRect(100f, 300f, 800f, 400f)
+    fun resizeCentered_growsBothSidesAndTheBottom_keepingTheCenterAndTheTop() {
+        val rect = WindowRect(140f, 300f, 800f, 400f) // centered: 140 + 400 = 540
 
-        assertEquals(WindowRect(100f, 300f, 900f, 500f), geometry.resize(rect, dWidth = 100f, dHeight = 100f, safeArea))
+        assertEquals(WindowRect(90f, 300f, 900f, 500f), geometry.resizeCentered(rect, 100f, 100f, safeArea))
     }
 
     @Test
-    fun resize_stopsAtTheSafeAreaAndAtTheMinimumSize() {
-        val rect = WindowRect(100f, 300f, 800f, 400f)
+    fun resizeCentered_stopsAtTheSafeAreaAndAtTheMinimumSize() {
+        val rect = WindowRect(140f, 300f, 800f, 400f)
 
-        assertEquals(WindowRect(100f, 300f, 980f, 1980f), geometry.resize(rect, 5000f, 5000f, safeArea))
-        assertEquals(WindowRect(100f, 300f, 800f, 260f), geometry.resize(rect, -5000f, -5000f, safeArea))
+        assertEquals(WindowRect(0f, 300f, 1080f, 1980f), geometry.resizeCentered(rect, 5000f, 5000f, safeArea))
+        assertEquals(WindowRect(140f, 300f, 800f, 260f), geometry.resizeCentered(rect, -5000f, -5000f, safeArea))
+    }
+
+    @Test
+    fun resizeCentered_offCenterWindow_cannotGrowPastTheNearestEdge() {
+        // Center at 300: only 300 px to the left edge, so at most 600 px wide.
+        val rect = WindowRect(0f, 300f, 600f, 400f).copy(x = 0f)
+
+        assertEquals(WindowRect(0f, 300f, 600f, 400f), geometry.resizeCentered(rect, 400f, 0f, safeArea))
     }
 
     @Test

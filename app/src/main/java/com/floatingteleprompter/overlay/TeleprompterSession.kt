@@ -59,6 +59,8 @@ class TeleprompterSession(
 
     fun togglePlayPause() = engine.togglePlayPause()
 
+    fun pause() = engine.pause()
+
     fun restart() = engine.restart()
 
     fun onFrame(frameTimeNanos: Long) = engine.onFrame(frameTimeNanos)
