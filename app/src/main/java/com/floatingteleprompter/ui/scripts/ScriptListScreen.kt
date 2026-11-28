@@ -1,11 +1,15 @@
 package com.floatingteleprompter.ui.scripts
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -24,6 +30,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -52,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floatingteleprompter.R
+import com.floatingteleprompter.importing.ImportResult
 import com.floatingteleprompter.permissions.openOverlayPermissionSettings
 import com.floatingteleprompter.ui.format.estimatedDuration
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
@@ -66,7 +75,27 @@ fun ScriptListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showOverlayPermissionDialog by viewModel.showOverlayPermissionDialog.collectAsStateWithLifecycle()
+    val importResult by viewModel.importResult.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::importFile)
+    }
+
+    val emptyMessage = stringResource(R.string.import_empty)
+    val tooLargeMessage = stringResource(R.string.import_too_large)
+    val unreadableMessage = stringResource(R.string.import_unreadable)
+    LaunchedEffect(importResult) {
+        val result = importResult ?: return@LaunchedEffect
+        viewModel.onImportResultHandled()
+        when (result) {
+            // Opens the new script in the editor for a review of its title and text.
+            is ImportResult.Imported -> onScriptClick(result.scriptId)
+            ImportResult.Empty -> snackbarHostState.showSnackbar(emptyMessage)
+            ImportResult.TooLarge -> snackbarHostState.showSnackbar(tooLargeMessage)
+            ImportResult.Unreadable -> snackbarHostState.showSnackbar(unreadableMessage)
+        }
+    }
 
     ScriptListContent(
         uiState = uiState,
@@ -75,6 +104,9 @@ fun ScriptListScreen(
         onStartTeleprompterClick = viewModel::startTeleprompter,
         onSettingsClick = onSettingsClick,
         onQueryChange = viewModel::onQueryChange,
+        onImportClipboard = { viewModel.importFromClipboard(context.clipboardText()) },
+        onImportFile = { filePicker.launch(arrayOf("text/plain")) },
+        snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
 
@@ -97,7 +129,10 @@ fun ScriptListContent(
     onStartTeleprompterClick: (scriptId: Long) -> Unit,
     onSettingsClick: () -> Unit,
     onQueryChange: (String) -> Unit,
+    onImportClipboard: () -> Unit,
+    onImportFile: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
     // Typed text lives here (TextField needs synchronous state); the ViewModel only filters with it.
@@ -111,6 +146,7 @@ fun ScriptListContent(
 
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (searching) {
                 SearchHeader(
@@ -122,7 +158,12 @@ fun ScriptListContent(
                     onClose = closeSearch,
                 )
             } else {
-                ListHeader(onSearchClick = { searching = true }, onSettingsClick = onSettingsClick)
+                ListHeader(
+                    onSearchClick = { searching = true },
+                    onImportClipboard = onImportClipboard,
+                    onImportFile = onImportFile,
+                    onSettingsClick = onSettingsClick,
+                )
             }
         },
         floatingActionButton = {
@@ -164,7 +205,13 @@ fun ScriptListContent(
 }
 
 @Composable
-private fun ListHeader(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
+private fun ListHeader(
+    onSearchClick: () -> Unit,
+    onImportClipboard: () -> Unit,
+    onImportFile: () -> Unit,
+    onSettingsClick: () -> Unit,
+) {
+    var importMenuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -179,6 +226,27 @@ private fun ListHeader(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
         )
         IconButton(onClick = onSearchClick) {
             Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.scripts_search))
+        }
+        Box {
+            IconButton(onClick = { importMenuOpen = true }) {
+                Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.scripts_import))
+            }
+            DropdownMenu(expanded = importMenuOpen, onDismissRequest = { importMenuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scripts_import_clipboard)) },
+                    onClick = {
+                        importMenuOpen = false
+                        onImportClipboard()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scripts_import_file)) },
+                    onClick = {
+                        importMenuOpen = false
+                        onImportFile()
+                    },
+                )
+            }
         }
         IconButton(onClick = onSettingsClick) {
             Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title))
@@ -317,6 +385,14 @@ private fun ScriptRow(
     }
 }
 
+/** First clipboard item as text (Android shows its "pasted from" notice); null when there is none. */
+private fun Context.clipboardText(): String? =
+    getSystemService(ClipboardManager::class.java)?.primaryClip
+        ?.takeIf { it.itemCount > 0 }
+        ?.getItemAt(0)
+        ?.coerceToText(this)
+        ?.toString()
+
 /** "editado hoje, 20:41", "editado ontem" or "editado 25 de nov." (the year only when it isn't this one). */
 private fun editedText(context: Context, epochMillis: Long): String = when {
     DateUtils.isToday(epochMillis) -> context.getString(
@@ -400,6 +476,8 @@ private fun ScriptListEmptyPreview() {
             onStartTeleprompterClick = {},
             onSettingsClick = {},
             onQueryChange = {},
+            onImportClipboard = {},
+            onImportFile = {},
         )
     }
 }
@@ -420,6 +498,8 @@ private fun ScriptListPreview() {
             onStartTeleprompterClick = {},
             onSettingsClick = {},
             onQueryChange = {},
+            onImportClipboard = {},
+            onImportFile = {},
         )
     }
 }

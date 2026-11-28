@@ -3,9 +3,13 @@ package com.floatingteleprompter.ui.scripts
 import app.cash.turbine.test
 import com.floatingteleprompter.domain.model.Script
 import com.floatingteleprompter.testing.FakeAppPermissions
+import com.floatingteleprompter.importing.ImportResult
+import com.floatingteleprompter.testing.FakeScriptImporter
 import com.floatingteleprompter.testing.FakeScriptRepository
 import com.floatingteleprompter.testing.FakeTeleprompterLauncher
 import com.floatingteleprompter.testing.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScriptListViewModelTest {
 
     @get:Rule
@@ -22,7 +27,7 @@ class ScriptListViewModelTest {
     private val launcher = FakeTeleprompterLauncher()
 
     private fun createViewModel(repository: FakeScriptRepository = FakeScriptRepository()) =
-        ScriptListViewModel(repository, permissions, launcher)
+        ScriptListViewModel(repository, permissions, launcher, FakeScriptImporter(repository))
 
     @Test
     fun uiState_startsLoadingThenListsScriptsMostRecentFirst() = runTest {
@@ -104,6 +109,32 @@ class ScriptListViewModelTest {
             viewModel.onQueryChange("")
             assertEquals(3, (awaitItem() as ScriptListUiState.Loaded).scripts.size)
         }
+    }
+
+    @Test
+    fun importFromClipboard_createsTheScriptAndAsksToOpenIt() = runTest {
+        val repository = FakeScriptRepository()
+        val viewModel = createViewModel(repository)
+
+        viewModel.importFromClipboard("Texto colado")
+        advanceUntilIdle()
+
+        val created = repository.currentScripts.single()
+        assertEquals("Texto colado", created.content)
+        assertEquals(ImportResult.Imported(created.id), viewModel.importResult.value)
+        viewModel.onImportResultHandled()
+        assertEquals(null, viewModel.importResult.value)
+    }
+
+    @Test
+    fun importFromClipboard_withNothingToPaste_reportsEmpty() {
+        val viewModel = createViewModel()
+
+        viewModel.importFromClipboard(null)
+        assertEquals(ImportResult.Empty, viewModel.importResult.value)
+
+        viewModel.importFromClipboard("   ")
+        assertEquals(ImportResult.Empty, viewModel.importResult.value)
     }
 
     @Test

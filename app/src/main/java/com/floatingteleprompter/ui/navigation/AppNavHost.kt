@@ -1,6 +1,7 @@
 package com.floatingteleprompter.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavBackStackEntry
@@ -38,6 +39,8 @@ data object SettingsDestination
 fun AppNavHost(
     startWithOnboarding: Boolean,
     navController: NavHostController = rememberNavController(),
+    openScriptId: Long? = null,
+    onOpenScriptHandled: () -> Unit = {},
 ) {
     NavHost(
         navController = navController,
@@ -77,6 +80,13 @@ fun AppNavHost(
         composable<SettingsDestination> { entry ->
             SettingsScreen(onBack = { navController.popBackStackFrom(entry) })
         }
+    }
+
+    // A script shared from another app opens straight in the editor.
+    LaunchedEffect(openScriptId) {
+        val id = openScriptId ?: return@LaunchedEffect
+        navController.navigate(EditScriptDestination(id))
+        onOpenScriptHandled()
     }
 }
 

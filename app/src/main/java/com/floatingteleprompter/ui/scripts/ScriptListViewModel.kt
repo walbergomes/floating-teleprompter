@@ -1,10 +1,13 @@
 package com.floatingteleprompter.ui.scripts
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floatingteleprompter.data.repository.ScriptRepository
 import com.floatingteleprompter.domain.model.Script
 import com.floatingteleprompter.domain.model.ScriptStats
+import com.floatingteleprompter.importing.ImportResult
+import com.floatingteleprompter.importing.ScriptImporter
 import com.floatingteleprompter.overlay.TeleprompterLauncher
 import com.floatingteleprompter.permissions.AppPermissions
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 sealed interface ScriptListUiState {
     data object Loading : ScriptListUiState
@@ -46,6 +50,7 @@ class ScriptListViewModel @Inject constructor(
     scriptRepository: ScriptRepository,
     private val appPermissions: AppPermissions,
     private val teleprompterLauncher: TeleprompterLauncher,
+    private val scriptImporter: ScriptImporter,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -81,6 +86,28 @@ class ScriptListViewModel @Inject constructor(
 
     fun dismissOverlayPermissionDialog() {
         _showOverlayPermissionDialog.value = false
+    }
+
+    private val _importResult = MutableStateFlow<ImportResult?>(null)
+
+    /** Outcome of the last import: open the new script, or explain why nothing was imported. */
+    val importResult: StateFlow<ImportResult?> = _importResult.asStateFlow()
+
+    /** [text] is the clipboard content, read by the screen (null when the clipboard is empty). */
+    fun importFromClipboard(text: String?) {
+        if (text.isNullOrBlank()) {
+            _importResult.value = ImportResult.Empty
+            return
+        }
+        viewModelScope.launch { _importResult.value = scriptImporter.importText(text) }
+    }
+
+    fun importFile(uri: Uri) {
+        viewModelScope.launch { _importResult.value = scriptImporter.importFile(uri) }
+    }
+
+    fun onImportResultHandled() {
+        _importResult.value = null
     }
 }
 
