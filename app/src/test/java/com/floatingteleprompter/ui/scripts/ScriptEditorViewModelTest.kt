@@ -219,6 +219,64 @@ class ScriptEditorViewModelTest {
         assertFalse(viewModel.uiState.canStart)
     }
 
+    // Full screen
+
+    @Test
+    fun startFullScreen_newScript_createsItAndAsksToOpenIt() = runTest {
+        val viewModel = createViewModel(scriptId = null)
+        viewModel.onContentChange("Texto para ler")
+
+        viewModel.startFullScreen()
+        advanceUntilIdle()
+
+        val created = repository.currentScripts.single { it.id != existingScript.id }
+        assertEquals("Texto para ler", created.content)
+        assertEquals(created.id, viewModel.uiState.openFullScreenScriptId)
+        assertFalse(viewModel.uiState.hasUnsavedChanges)
+        assertTrue(launcher.startedScriptIds.isEmpty())
+
+        viewModel.onFullScreenOpened()
+        assertNull(viewModel.uiState.openFullScreenScriptId)
+    }
+
+    @Test
+    fun startFullScreen_existingScriptWithChanges_savesThemFirst() = runTest {
+        val viewModel = createViewModel(scriptId = existingScript.id)
+        advanceUntilIdle()
+        viewModel.onContentChange("Versão nova")
+
+        viewModel.startFullScreen()
+        advanceUntilIdle()
+
+        assertEquals("Versão nova", repository.currentScripts.single().content)
+        assertEquals(existingScript.id, viewModel.uiState.openFullScreenScriptId)
+    }
+
+    @Test
+    fun startFullScreen_doesNotNeedTheOverlayPermission() = runTest {
+        permissions.overlayGranted = false
+        val viewModel = createViewModel(scriptId = existingScript.id)
+        advanceUntilIdle()
+
+        viewModel.startFullScreen()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.showOverlayPermissionDialog)
+        assertEquals(existingScript.id, viewModel.uiState.openFullScreenScriptId)
+    }
+
+    @Test
+    fun startFullScreen_isIgnoredWithoutText() = runTest {
+        val viewModel = createViewModel(scriptId = null)
+        viewModel.onTitleChange("Só o título")
+
+        viewModel.startFullScreen()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.openFullScreenScriptId)
+        assertEquals(listOf(existingScript), repository.currentScripts)
+    }
+
     @Test
     fun wordCountAndDuration_followTheText() {
         val viewModel = createViewModel(scriptId = null)

@@ -69,6 +69,7 @@ import com.floatingteleprompter.ui.theme.TeleprompterTheme
 fun ScriptListScreen(
     onNewScriptClick: () -> Unit,
     onScriptClick: (scriptId: Long) -> Unit,
+    onStartFullScreen: (scriptId: Long) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ScriptListViewModel = hiltViewModel(),
@@ -101,7 +102,12 @@ fun ScriptListScreen(
         uiState = uiState,
         onNewScriptClick = onNewScriptClick,
         onScriptClick = onScriptClick,
-        onStartTeleprompterClick = viewModel::startTeleprompter,
+        onStartTeleprompter = { scriptId, mode ->
+            when (mode) {
+                StartMode.FloatingWindow -> viewModel.startTeleprompter(scriptId)
+                StartMode.FullScreen -> onStartFullScreen(scriptId)
+            }
+        },
         onSettingsClick = onSettingsClick,
         onQueryChange = viewModel::onQueryChange,
         onImportClipboard = { viewModel.importFromClipboard(context.clipboardText()) },
@@ -126,7 +132,7 @@ fun ScriptListContent(
     uiState: ScriptListUiState,
     onNewScriptClick: () -> Unit,
     onScriptClick: (scriptId: Long) -> Unit,
-    onStartTeleprompterClick: (scriptId: Long) -> Unit,
+    onStartTeleprompter: (scriptId: Long, mode: StartMode) -> Unit,
     onSettingsClick: () -> Unit,
     onQueryChange: (String) -> Unit,
     onImportClipboard: () -> Unit,
@@ -143,6 +149,14 @@ fun ScriptListContent(
         onQueryChange("")
     }
     BackHandler(enabled = searching, onBack = closeSearch)
+    // The script whose ▶ was tapped, while the user picks how to read it.
+    var startSheetScriptId by rememberSaveable { mutableStateOf<Long?>(null) }
+    startSheetScriptId?.let { scriptId ->
+        StartModeSheet(
+            onSelect = { mode -> onStartTeleprompter(scriptId, mode) },
+            onDismiss = { startSheetScriptId = null },
+        )
+    }
 
     Scaffold(
         modifier = modifier,
@@ -196,7 +210,7 @@ fun ScriptListContent(
                     totalCount = uiState.totalCount,
                     showCount = !searching,
                     onScriptClick = onScriptClick,
-                    onStartTeleprompterClick = onStartTeleprompterClick,
+                    onStartTeleprompterClick = { startSheetScriptId = it },
                     contentPadding = innerPadding,
                 )
             }
@@ -473,7 +487,7 @@ private fun ScriptListEmptyPreview() {
             uiState = ScriptListUiState.Loaded(emptyList()),
             onNewScriptClick = {},
             onScriptClick = {},
-            onStartTeleprompterClick = {},
+            onStartTeleprompter = { _, _ -> },
             onSettingsClick = {},
             onQueryChange = {},
             onImportClipboard = {},
@@ -495,7 +509,7 @@ private fun ScriptListPreview() {
             ),
             onNewScriptClick = {},
             onScriptClick = {},
-            onStartTeleprompterClick = {},
+            onStartTeleprompter = { _, _ -> },
             onSettingsClick = {},
             onQueryChange = {},
             onImportClipboard = {},

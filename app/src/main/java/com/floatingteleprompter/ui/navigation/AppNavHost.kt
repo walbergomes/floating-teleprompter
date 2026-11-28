@@ -66,6 +66,7 @@ fun AppNavHost(
                 onScriptClick = { id ->
                     if (entry.isResumed()) navController.navigate(EditScriptDestination(id))
                 },
+                onStartFullScreen = { id -> navController.openFullScreenFrom(entry, id) },
                 onSettingsClick = dropUnlessResumed { navController.navigate(SettingsDestination) },
             )
         }
@@ -73,12 +74,14 @@ fun AppNavHost(
             ScriptEditorScreen(
                 scriptId = null,
                 onClose = { navController.popBackStackFrom(entry) },
+                onStartFullScreen = { id -> navController.openFullScreenFrom(entry, id) },
             )
         }
         composable<EditScriptDestination> { entry ->
             ScriptEditorScreen(
                 scriptId = entry.toRoute<EditScriptDestination>().scriptId,
                 onClose = { navController.popBackStackFrom(entry) },
+                onStartFullScreen = { id -> navController.openFullScreenFrom(entry, id) },
             )
         }
         composable<SettingsDestination> { entry ->
@@ -101,6 +104,11 @@ fun AppNavHost(
 }
 
 private fun NavBackStackEntry.isResumed() = lifecycle.currentState == Lifecycle.State.RESUMED
+
+/** Opens the full-screen teleprompter over [entry] only if it is on top, so a double tap can't open two. */
+private fun NavHostController.openFullScreenFrom(entry: NavBackStackEntry, scriptId: Long) {
+    if (currentBackStackEntry?.id == entry.id) navigate(FullScreenTeleprompterDestination(scriptId))
+}
 
 /** Pops [entry] only if it is still on top, so a duplicated close event can't pop the screen below it. */
 private fun NavHostController.popBackStackFrom(entry: NavBackStackEntry) {
