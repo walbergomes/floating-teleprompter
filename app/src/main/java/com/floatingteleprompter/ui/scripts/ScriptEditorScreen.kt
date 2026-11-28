@@ -1,6 +1,8 @@
 package com.floatingteleprompter.ui.scripts
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,8 +14,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -43,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,7 +77,8 @@ fun ScriptEditorScreen(
     ScriptEditorContent(
         uiState = uiState,
         onTitleChange = viewModel::onTitleChange,
-        onContentChange = viewModel::onContentChange,
+        onContentChange = viewModel::onContentFieldChange,
+        onInsertMarker = viewModel::insertMarker,
         onSave = viewModel::save,
         onStart = viewModel::startTeleprompter,
         onDelete = viewModel::delete,
@@ -105,7 +113,8 @@ fun ScriptEditorScreen(
 fun ScriptEditorContent(
     uiState: ScriptEditorUiState,
     onTitleChange: (String) -> Unit,
-    onContentChange: (String) -> Unit,
+    onContentChange: (TextFieldValue) -> Unit,
+    onInsertMarker: (EditorMarker) -> Unit,
     onSave: () -> Unit,
     onStart: () -> Unit,
     onDelete: () -> Unit,
@@ -204,17 +213,24 @@ fun ScriptEditorContent(
                 color = MaterialTheme.colorScheme.outlineVariant,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
-            BorderlessField(
-                value = uiState.content,
+            var contentFocused by remember { mutableStateOf(false) }
+            TextField(
+                value = uiState.contentField,
                 onValueChange = onContentChange,
-                placeholder = stringResource(R.string.editor_content_placeholder),
+                placeholder = { Text(stringResource(R.string.editor_content_placeholder)) },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 30.sp),
-                singleLine = false,
-                imeAction = ImeAction.Default,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                colors = borderlessColors(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .padding(horizontal = 8.dp)
+                    .onFocusChanged { contentFocused = it.isFocused },
             )
+            // While typing the text: shortcuts for the markers, right above the keyboard.
+            if (contentFocused) {
+                MarkerShortcuts(onInsertMarker = onInsertMarker)
+            }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
@@ -270,14 +286,50 @@ private fun BorderlessField(
             capitalization = KeyboardCapitalization.Sentences,
             imeAction = imeAction,
         ),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            disabledContainerColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
+        colors = borderlessColors(),
         modifier = modifier.padding(horizontal = 8.dp),
+    )
+}
+
+@Composable
+private fun borderlessColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    disabledContainerColor = Color.Transparent,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+)
+
+/** Inserts `[pausa]`, `[pausa 3s]` or `[lembrete]` at the cursor, so the user doesn't need to know the syntax. */
+@Composable
+private fun MarkerShortcuts(onInsertMarker: (EditorMarker) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MarkerChip(stringResource(R.string.editor_insert_pause), R.drawable.ic_pause) {
+            onInsertMarker(EditorMarker.Pause)
+        }
+        MarkerChip(stringResource(R.string.editor_insert_timed_pause), R.drawable.ic_pause) {
+            onInsertMarker(EditorMarker.TimedPause)
+        }
+        MarkerChip(stringResource(R.string.editor_insert_reminder), iconRes = null) {
+            onInsertMarker(EditorMarker.Reminder)
+        }
+    }
+}
+
+@Composable
+private fun MarkerChip(label: String, @DrawableRes iconRes: Int?, onClick: () -> Unit) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = iconRes?.let {
+            { Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) }
+        },
     )
 }
 
@@ -307,11 +359,12 @@ private fun ScriptEditorPreview() {
             uiState = ScriptEditorUiState(
                 isNewScript = false,
                 title = "Abertura do canal",
-                content = "Fala, pessoal! Hoje eu vou mostrar como gravar lendo o roteiro.",
+                contentField = TextFieldValue("Fala, pessoal! [sorria] Hoje eu vou mostrar como gravar. [pausa 2s]"),
                 savedTitle = "Abertura",
             ),
             onTitleChange = {},
             onContentChange = {},
+            onInsertMarker = {},
             onSave = {},
             onStart = {},
             onDelete = {},

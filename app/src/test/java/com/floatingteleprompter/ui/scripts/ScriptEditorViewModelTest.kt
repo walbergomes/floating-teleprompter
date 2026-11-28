@@ -1,5 +1,7 @@
 package com.floatingteleprompter.ui.scripts
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.SavedStateHandle
 import com.floatingteleprompter.domain.model.Script
 import com.floatingteleprompter.testing.FakeAppPermissions
@@ -241,6 +243,52 @@ class ScriptEditorViewModelTest {
 
         assertFalse(restored.uiState.isNewScript)
         assertEquals(2, repository.currentScripts.size)
+    }
+
+    // Markers
+
+    @Test
+    fun insertPause_atTheCursor_separatedBySpaces() {
+        val viewModel = createViewModel(scriptId = null)
+        viewModel.onContentFieldChange(TextFieldValue("Fala pessoal", TextRange(4)))
+
+        viewModel.insertMarker(EditorMarker.Pause)
+
+        val field = viewModel.uiState.contentField
+        assertEquals("Fala [pausa] pessoal", field.text)
+        assertEquals(TextRange(12), field.selection) // right after the marker (the space was already there)
+    }
+
+    @Test
+    fun insertTimedPause_replacesTheSelection() {
+        val viewModel = createViewModel(scriptId = null)
+        viewModel.onContentFieldChange(TextFieldValue("Oi XXX tchau", TextRange(3, 6)))
+
+        viewModel.insertMarker(EditorMarker.TimedPause)
+
+        assertEquals("Oi [pausa 3s] tchau", viewModel.uiState.content)
+    }
+
+    @Test
+    fun insertReminder_selectsThePlaceholderToTypeOverIt() {
+        val viewModel = createViewModel(scriptId = null)
+        viewModel.onContentChange("Fala, pessoal!")
+
+        viewModel.insertMarker(EditorMarker.Reminder)
+
+        val field = viewModel.uiState.contentField
+        assertEquals("Fala, pessoal! [lembrete]", field.text)
+        assertEquals("lembrete", field.text.substring(field.selection.min, field.selection.max))
+    }
+
+    @Test
+    fun markers_areNotCountedAsSpokenWords() {
+        val viewModel = createViewModel(scriptId = null)
+
+        viewModel.onContentChange("[sorria] Fala pessoal [pausa 2s]")
+
+        assertEquals(2, viewModel.uiState.wordCount)
+        assertEquals(1 + 2, viewModel.uiState.estimatedSeconds)
     }
 
     // Drafts (process death)

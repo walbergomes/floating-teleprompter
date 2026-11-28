@@ -259,6 +259,79 @@ class ScrollEngineTest {
         assertEquals(ScrollEngine.COUNTDOWN_RANGE.last, engine.state.value.countdownSecondsLeft)
     }
 
+    // Pause markers
+
+    @Test
+    fun pauseMarker_stopsExactlyThere_andWaitsForPlay() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(1_000f)
+        engine.setPausePoints(listOf(PausePoint(offsetDp = 45f, seconds = null)))
+        engine.play()
+
+        engine.runFor(seconds = 3.0)
+        assertEquals(ScrollPhase.Paused, engine.phase())
+        assertEquals(45f, engine.offset())
+
+        engine.play()
+        engine.runFor(seconds = 1.0)
+        assertEquals(ScrollPhase.Playing, engine.phase()) // does not stop on the same marker again
+        assertEquals(75f, engine.offset(), 0.01f)
+    }
+
+    @Test
+    fun timedPauseMarker_holdsThenResumesByItself() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(1_000f)
+        engine.setPausePoints(listOf(PausePoint(offsetDp = 30f, seconds = 2)))
+        engine.play()
+
+        engine.runFor(seconds = 1.5)
+        assertEquals(ScrollPhase.Holding, engine.phase())
+        assertEquals(30f, engine.offset())
+        assertTrue(engine.state.value.needsFrames)
+
+        engine.runFor(seconds = 1.0)
+        assertEquals(1, engine.state.value.holdSecondsLeft)
+        engine.runFor(seconds = 1.0)
+        assertEquals(ScrollPhase.Playing, engine.phase())
+
+        // Held from t=1.0 to t=3.0, then 1.5 s more of scrolling: 30 + 1.5 × 30.
+        engine.runFor(seconds = 1.0)
+        assertEquals(75f, engine.offset(), 1f)
+    }
+
+    @Test
+    fun pausingDuringAHold_skipsTheRestOfIt() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(1_000f)
+        engine.setPausePoints(listOf(PausePoint(offsetDp = 30f, seconds = 10)))
+        engine.play()
+        engine.runFor(seconds = 1.5)
+
+        engine.togglePlayPause()
+        assertEquals(ScrollPhase.Paused, engine.phase())
+        engine.togglePlayPause()
+        assertEquals(ScrollPhase.Playing, engine.phase())
+    }
+
+    @Test
+    fun restart_rearmsThePauseMarkers() {
+        val engine = ScrollEngine(speedDpPerSecond = 30f)
+        engine.setMaxOffset(1_000f)
+        engine.setPausePoints(listOf(PausePoint(offsetDp = 30f, seconds = null)))
+        engine.play()
+        engine.runFor(seconds = 2.0)
+        engine.play()
+        engine.runFor(seconds = 1.0)
+
+        engine.restart()
+        engine.play()
+        engine.runFor(seconds = 2.0)
+
+        assertEquals(ScrollPhase.Paused, engine.phase())
+        assertEquals(30f, engine.offset())
+    }
+
     // Progress
 
     @Test

@@ -3,6 +3,7 @@ package com.floatingteleprompter.overlay
 import com.floatingteleprompter.data.repository.ReadingPreferencesRepository
 import com.floatingteleprompter.data.repository.ScriptRepository
 import com.floatingteleprompter.domain.model.ReadingPreferences
+import com.floatingteleprompter.scroll.PausePoint
 import com.floatingteleprompter.scroll.ScrollEngine
 import com.floatingteleprompter.scroll.ScrollState
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +67,8 @@ class TeleprompterSession(
     fun onFrame(frameTimeNanos: Long) = engine.onFrame(frameTimeNanos)
 
     fun setMaxOffset(maxOffsetDp: Float) = engine.setMaxOffset(maxOffsetDp)
+
+    fun setPausePoints(points: List<PausePoint>) = engine.setPausePoints(points)
 
     /** Speed changes apply immediately and are remembered for the next session. */
     fun increaseSpeed() {

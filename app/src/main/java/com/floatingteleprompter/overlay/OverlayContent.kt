@@ -54,6 +54,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -62,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingteleprompter.R
 import com.floatingteleprompter.domain.model.ReadingPreferences
+import com.floatingteleprompter.domain.model.ScriptMarkup
+import com.floatingteleprompter.scroll.PausePoint
 import com.floatingteleprompter.scroll.ScrollPhase
 import com.floatingteleprompter.scroll.ScrollState
 import com.floatingteleprompter.ui.format.speedMultiplier
@@ -72,6 +77,8 @@ data class OverlayUiState(
     val scriptTitle: String,
     val scriptContent: String,
     val preferences: ReadingPreferences,
+    /** Pauses and reminders of [scriptContent], parsed once per script. */
+    val markup: ScriptMarkup = ScriptMarkup.parse(scriptContent),
 )
 
 @Composable
@@ -80,6 +87,7 @@ fun OverlayContent(
     scrollState: State<ScrollState>,
     onFrame: (frameTimeNanos: Long) -> Unit,
     onMaxOffsetChange: (maxOffsetDp: Float) -> Unit,
+    onPausePointsChange: (List<PausePoint>) -> Unit,
     onTogglePlayPause: () -> Unit,
     onRestart: () -> Unit,
     onSpeedDown: () -> Unit,
@@ -94,8 +102,13 @@ fun OverlayContent(
     val needsFrames by remember(scrollState) { derivedStateOf { scrollState.value.needsFrames } }
     val countdown by remember(scrollState) { derivedStateOf { scrollState.value.countdownSecondsLeft } }
     val speed by remember(scrollState) { derivedStateOf { scrollState.value.speedDpPerSecond } }
+    val holdSeconds by remember(scrollState) { derivedStateOf { scrollState.value.holdSecondsLeft } }
     val isRunning by remember(scrollState) {
-        derivedStateOf { scrollState.value.phase.let { it == ScrollPhase.Playing || it == ScrollPhase.CountingDown } }
+        derivedStateOf {
+            scrollState.value.phase.let {
+                it == ScrollPhase.Playing || it == ScrollPhase.CountingDown || it == ScrollPhase.Holding
+            }
+        }
     }
 
     // While reading, the controls fade out after a moment so only the text (and progress) remains; any tap
@@ -161,10 +174,11 @@ fun OverlayContent(
                 ),
         ) {
             ScrollingText(
-                text = state.scriptContent,
+                markup = state.markup,
                 preferences = state.preferences,
                 offsetDp = { scrollState.value.offsetDp },
                 onMaxOffsetChange = onMaxOffsetChange,
+                onPausePointsChange = onPausePointsChange,
                 // Only the reading content is mirrored; the controls are tapped directly on the phone.
                 modifier = Modifier
                     .fillMaxSize()
@@ -175,6 +189,15 @@ fun OverlayContent(
                     seconds = countdown,
                     modifier = Modifier
                         .fillMaxSize()
+                        .mirroredIf(state.preferences.mirrored),
+                )
+            }
+            if (holdSeconds > 0) {
+                HoldBadge(
+                    seconds = holdSeconds,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
                         .mirroredIf(state.preferences.mirrored),
                 )
             }
@@ -226,10 +249,11 @@ fun OverlayContent(
 
 @Composable
 private fun ScrollingText(
-    text: String,
+    markup: ScriptMarkup,
     preferences: ReadingPreferences,
     offsetDp: () -> Float,
     onMaxOffsetChange: (Float) -> Unit,
+    onPausePointsChange: (List<PausePoint>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -240,6 +264,16 @@ private fun ScrollingText(
     // (the first one included) still has room to travel before leaving through the top.
     val readingLinePx = viewportHeightPx * READING_LINE_FRACTION
     val markerColor = MaterialTheme.colorScheme.primary
+    // Pauses and reminders keep their brackets but stand out, so they are not read aloud by mistake.
+    val markupColor = MaterialTheme.colorScheme.tertiary
+    val text = remember(markup, markupColor) {
+        buildAnnotatedString {
+            append(markup.text)
+            val style = SpanStyle(color = markupColor, fontStyle = FontStyle.Italic)
+            markup.reminders.forEach { addStyle(style, it.start, it.end) }
+            markup.pauses.forEach { addStyle(style, it.start, it.end) }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -261,6 +295,13 @@ private fun ScrollingText(
                 // Scrolling stops when the last line reaches the reading line.
                 val lastLineTopPx = layout.getLineTop(layout.lineCount - 1)
                 onMaxOffsetChange(with(density) { lastLineTopPx.toDp().value })
+                // ...and for each pause marker, when the marker's line reaches it.
+                onPausePointsChange(
+                    markup.pauses.map { pause ->
+                        val lineTopPx = layout.getLineTop(layout.getLineForOffset(pause.start))
+                        PausePoint(offsetDp = with(density) { lineTopPx.toDp().value }, seconds = pause.seconds)
+                    },
+                )
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -306,6 +347,30 @@ private fun readingLineMask(height: Float, readingLine: Float, lineHeight: Float
         startY = 0f,
         endY = height,
     )
+}
+
+/** Discreet indicator of a timed pause marker: pause icon and the seconds left. */
+@Composable
+private fun HoldBadge(seconds: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_pause),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = seconds.toString(),
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
 }
 
 @Composable
@@ -428,6 +493,7 @@ private fun OverlayContentPreview() {
         scrollState = remember { mutableStateOf(ScrollState(ScrollPhase.Ready, 0f, 30f)) },
         onFrame = {},
         onMaxOffsetChange = {},
+        onPausePointsChange = {},
         onTogglePlayPause = {},
         onRestart = {},
         onSpeedDown = {},

@@ -35,6 +35,9 @@
     <!-- Editor de roteiro -->
     <string name="editor_field_title">Título</string>
     <string name="editor_start">Iniciar</string>
+    <string name="editor_insert_pause">Pausa</string>
+    <string name="editor_insert_timed_pause">Pausa 3s</string>
+    <string name="editor_insert_reminder">Lembrete</string>
     <plurals name="editor_word_count">
         <item quantity="one">%d palavra</item>
         <item quantity="many">%d palavras</item>

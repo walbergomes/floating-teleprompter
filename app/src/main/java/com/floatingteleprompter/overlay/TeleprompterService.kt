@@ -133,6 +133,7 @@ class TeleprompterService : LifecycleService() {
                 scrollState = scrollState,
                 onFrame = session::onFrame,
                 onMaxOffsetChange = session::setMaxOffset,
+                onPausePointsChange = session::setPausePoints,
                 onTogglePlayPause = session::togglePlayPause,
                 onRestart = session::restart,
                 onSpeedDown = session::decreaseSpeed,
