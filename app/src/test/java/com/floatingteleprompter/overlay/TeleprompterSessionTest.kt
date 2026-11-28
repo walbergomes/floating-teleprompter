@@ -91,14 +91,14 @@ class TeleprompterSessionTest {
 
         session.increaseSpeed()
         runCurrent()
-        assertEquals(55f, session.scrollState.value.speedDpPerSecond)
-        assertEquals(55f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+        assertEquals(53f, session.scrollState.value.speedDpPerSecond)
+        assertEquals(53f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
 
         session.decreaseSpeed()
         session.decreaseSpeed()
         runCurrent()
-        assertEquals(45f, session.scrollState.value.speedDpPerSecond)
-        assertEquals(45f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+        assertEquals(47f, session.scrollState.value.speedDpPerSecond)
+        assertEquals(47f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
     }
 
     @Test
@@ -110,8 +110,8 @@ class TeleprompterSessionTest {
         repeat(3) { session.increaseSpeed() }
         runCurrent()
 
-        assertEquals(65f, session.scrollState.value.speedDpPerSecond)
-        assertEquals(65f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
+        assertEquals(59f, session.scrollState.value.speedDpPerSecond)
+        assertEquals(59f, preferences.readingPreferences.value.scrollSpeedDpPerSecond)
     }
 
     @Test

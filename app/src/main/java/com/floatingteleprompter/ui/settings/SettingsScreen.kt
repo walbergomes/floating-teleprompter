@@ -58,6 +58,8 @@ import com.floatingteleprompter.overlay.teleprompterBackground
 import com.floatingteleprompter.overlay.teleprompterTextStyle
 import com.floatingteleprompter.permissions.openNotificationSettings
 import com.floatingteleprompter.permissions.openOverlayPermissionSettings
+import com.floatingteleprompter.scroll.ScrollEngine
+import com.floatingteleprompter.ui.format.speedMultiplier
 import com.floatingteleprompter.ui.theme.TeleprompterTheme
 import kotlin.math.roundToInt
 
@@ -168,7 +170,10 @@ fun SettingsContent(
             val speedRange = ReadingPreferences.SCROLL_SPEED_DP_PER_SECOND_RANGE
             SliderSetting(
                 title = stringResource(R.string.settings_speed),
-                valueLabel = preferences.scrollSpeedDpPerSecond.roundToInt().toString(),
+                valueLabel = stringResource(
+                    R.string.speed_multiplier,
+                    speedMultiplier(preferences.scrollSpeedDpPerSecond),
+                ),
                 supportingText = stringResource(R.string.settings_speed_hint),
                 value = preferences.scrollSpeedDpPerSecond,
                 valueRange = speedRange,
@@ -381,7 +386,7 @@ private fun TextColorSetting(selectedArgb: Int, onSelected: (Int) -> Unit) {
 private fun stepsFor(start: Float, end: Float, step: Float): Int = ((end - start) / step).roundToInt() - 1
 
 private const val FONT_SIZE_STEP = 2f
-private const val SPEED_STEP = 5f
+private const val SPEED_STEP = ScrollEngine.SPEED_STEP_DP_PER_SECOND
 private const val OPACITY_STEP = 0.05f
 private val PREVIEW_HEIGHT = 160.dp
 private val SWATCH_SIZE = 40.dp

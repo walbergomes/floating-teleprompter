@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +34,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,6 +58,7 @@ import com.floatingteleprompter.R
 import com.floatingteleprompter.domain.model.ReadingPreferences
 import com.floatingteleprompter.scroll.ScrollPhase
 import com.floatingteleprompter.scroll.ScrollState
+import com.floatingteleprompter.ui.format.speedMultiplier
 import kotlin.math.roundToInt
 
 data class OverlayUiState(
@@ -82,7 +86,7 @@ fun OverlayContent(
     // Derived values recompose only when they change, not on every scrolled frame.
     val needsFrames by remember(scrollState) { derivedStateOf { scrollState.value.needsFrames } }
     val countdown by remember(scrollState) { derivedStateOf { scrollState.value.countdownSecondsLeft } }
-    val speed by remember(scrollState) { derivedStateOf { scrollState.value.speedDpPerSecond.roundToInt() } }
+    val speed by remember(scrollState) { derivedStateOf { scrollState.value.speedDpPerSecond } }
     val isRunning by remember(scrollState) {
         derivedStateOf { scrollState.value.phase.let { it == ScrollPhase.Playing || it == ScrollPhase.CountingDown } }
     }
@@ -128,6 +132,7 @@ fun OverlayContent(
                 Countdown(seconds = countdown, modifier = Modifier.fillMaxSize())
             }
         }
+        ReadingProgress(progress = { scrollState.value.progress })
         OverlayControls(
             isRunning = isRunning,
             speedDpPerSecond = speed,
@@ -246,7 +251,7 @@ private fun Countdown(seconds: Int, modifier: Modifier = Modifier) {
 @Composable
 private fun OverlayControls(
     isRunning: Boolean,
-    speedDpPerSecond: Int,
+    speedDpPerSecond: Float,
     onRestart: () -> Unit,
     onSpeedDown: () -> Unit,
     onSpeedUp: () -> Unit,
@@ -263,23 +268,28 @@ private fun OverlayControls(
         Spacer(Modifier.width(4.dp))
         OverlayIconButton(R.drawable.ic_replay, stringResource(R.string.overlay_restart), onRestart)
         OverlayIconButton(R.drawable.ic_remove, stringResource(R.string.overlay_speed_down), onSpeedDown)
-        val speedDescription = stringResource(R.string.overlay_speed_description, speedDpPerSecond)
+        val multiplier = speedMultiplier(speedDpPerSecond)
+        val speedDescription = stringResource(R.string.overlay_speed_description, multiplier)
         Text(
-            text = speedDpPerSecond.toString(),
+            text = stringResource(R.string.speed_multiplier, multiplier),
             color = Color.White,
             style = MaterialTheme.typography.labelLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .widthIn(min = 32.dp)
+                .widthIn(min = 40.dp)
                 .semantics { contentDescription = speedDescription },
         )
         OverlayIconButton(R.drawable.ic_add, stringResource(R.string.overlay_speed_up), onSpeedUp)
         Spacer(Modifier.weight(1f))
-        OverlayIconButton(
-            iconRes = if (isRunning) R.drawable.ic_pause else R.drawable.ic_play,
-            contentDescription = stringResource(if (isRunning) R.string.action_pause else R.string.action_play),
+        FilledIconButton(
             onClick = onTogglePlayPause,
-        )
+            modifier = Modifier.size(PLAY_BUTTON_SIZE),
+        ) {
+            Icon(
+                painter = painterResource(if (isRunning) R.drawable.ic_pause else R.drawable.ic_play),
+                contentDescription = stringResource(if (isRunning) R.string.action_pause else R.string.action_play),
+            )
+        }
         Spacer(Modifier.weight(1f))
         // Moving/resizing lives in a separate mode: no drag handle near the screen edges, where Android's
         // back gesture would take the drag and leave the camera app.
@@ -287,6 +297,21 @@ private fun OverlayControls(
         OverlayIconButton(R.drawable.ic_close, stringResource(R.string.overlay_close), onClose)
         Spacer(Modifier.width(4.dp))
     }
+}
+
+/** Thin bar between the text and the controls; read in the draw phase, so scrolling only redraws it. */
+@Composable
+private fun ReadingProgress(progress: () -> Float) {
+    val fill = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .drawBehind {
+                drawRect(Color.White.copy(alpha = 0.14f))
+                drawRect(fill, size = Size(size.width * progress(), size.height))
+            },
+    )
 }
 
 @Composable
@@ -304,7 +329,8 @@ private fun OverlayIconButton(
     }
 }
 
-private val CONTROLS_HEIGHT = 44.dp
+private val CONTROLS_HEIGHT = 52.dp
+private val PLAY_BUTTON_SIZE = 44.dp
 
 /** Where the reading line sits, as a fraction of the text area height. */
 private const val READING_LINE_FRACTION = 1f / 3f
