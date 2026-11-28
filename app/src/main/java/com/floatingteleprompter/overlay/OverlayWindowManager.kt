@@ -18,9 +18,9 @@ import kotlin.math.roundToInt
 /**
  * Adds, moves, resizes and removes the floating teleprompter window.
  *
- * The window is not focusable, so the camera app keeps the focus and receives every touch outside it. It
- * always stays inside the safe area (screen minus status bar, navigation bar and camera cutout); by default
- * it is a full-width strip right below the front camera.
+ * The window is not focusable, so the camera app keeps the focus and receives every touch outside it. By default
+ * it is a full-width strip right below the front camera; the user may then move it up to the top and side edges
+ * of the screen (over the camera cutout too), but not over the navigation bar.
  */
 class OverlayWindowManager(context: Context) {
 
@@ -51,7 +51,7 @@ class OverlayWindowManager(context: Context) {
     ).apply {
         gravity = Gravity.TOP or Gravity.START
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Coordinates relative to the whole screen; the safe area keeps the window off the bars and cutout.
+            // Coordinates relative to the whole screen; where the window may go is decided by the areas below.
             fitInsetsTypes = 0
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
@@ -101,13 +101,13 @@ class OverlayWindowManager(context: Context) {
 
     /** Follows a drag, in screen pixels. */
     fun moveBy(dx: Float, dy: Float) {
-        rect = geometry.move(rect, dx, dy, safeArea())
+        rect = geometry.move(rect, dx, dy, movementArea())
         updateLayout()
     }
 
-    /** Follows a drag on the resize knob, in screen pixels; the window stays horizontally centered. */
+    /** Follows a drag on the resize handle, in screen pixels; the window stays horizontally centered. */
     fun resizeCenteredBy(dWidth: Float, dHeight: Float) {
-        rect = geometry.resizeCentered(rect, dWidth, dHeight, safeArea())
+        rect = geometry.resizeCentered(rect, dWidth, dHeight, movementArea())
         updateLayout()
     }
 
@@ -126,17 +126,15 @@ class OverlayWindowManager(context: Context) {
         lifecycleOwner = null
     }
 
-    private fun resolve(bounds: OverlayBounds?): WindowRect {
-        val area = safeArea()
-        return if (bounds == null) {
-            geometry.defaultRect(area, defaultHeight = DEFAULT_HEIGHT_DP * density)
+    private fun resolve(bounds: OverlayBounds?): WindowRect =
+        if (bounds == null) {
+            geometry.defaultRect(defaultArea(), defaultHeight = DEFAULT_HEIGHT_DP * density)
         } else {
             geometry.fit(
                 WindowRect(bounds.xDp * density, bounds.yDp * density, bounds.widthDp * density, bounds.heightDp * density),
-                area,
+                movementArea(),
             )
         }
-    }
 
     private fun updateLayout() {
         composeView?.let { windowManager.updateViewLayout(it, layoutParams.withRect()) }
@@ -149,14 +147,30 @@ class OverlayWindowManager(context: Context) {
         height = rect.height.roundToInt()
     }
 
-    private fun safeArea(): WindowRect {
+    /** Where the window opens by default: below the status bar and the camera cutout, above the navigation bar. */
+    private fun defaultArea(): WindowRect = screenArea(avoidStatusBarAndCutout = true)
+
+    /**
+     * Where the user may move the window: up to the top and side edges, over the status bar and the camera too
+     * (camera apps hide the status bar), but not over the navigation bar, where dragging a handle (they sit at the
+     * bottom of the window) would trigger the home gesture.
+     */
+    private fun movementArea(): WindowRect = screenArea(avoidStatusBarAndCutout = false)
+
+    /**
+     * The screen minus the navigation bar and, optionally, the status bar and camera cutout (ignoring whether
+     * those bars are currently visible). The inset types are only built on Android 11+, where they exist.
+     */
+    private fun screenArea(avoidStatusBarAndCutout: Boolean): WindowRect {
         val (width, height) = screenSize()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return WindowRect(0f, 0f, width.toFloat(), height.toFloat())
         }
-        val insets = windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
-            WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout(),
-        )
+        var insetTypes = WindowInsets.Type.navigationBars()
+        if (avoidStatusBarAndCutout) {
+            insetTypes = insetTypes or WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()
+        }
+        val insets = windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(insetTypes)
         return WindowRect(
             x = insets.left.toFloat(),
             y = insets.top.toFloat(),

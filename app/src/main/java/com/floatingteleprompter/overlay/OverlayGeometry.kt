@@ -14,42 +14,43 @@ data class WindowRect(
 /**
  * Placement rules for the floating window, in pixels, independent of Android.
  *
- * The safe area is the screen minus the status bar, the navigation bar and the camera cutout: the window
- * always stays fully inside it, and never gets smaller than the minimum size (unless the area itself is).
+ * Every rule takes the area the window must stay in (decided by the caller, e.g. the screen minus the navigation
+ * bar): the window always stays fully inside it, and never gets smaller than the minimum size (unless the area
+ * itself is).
  */
 class OverlayGeometry(
     private val minWidth: Float,
     private val minHeight: Float,
 ) {
 
-    /** Full-width strip at the top of the safe area, right below the front camera. */
-    fun defaultRect(safeArea: WindowRect, defaultHeight: Float): WindowRect =
-        fit(WindowRect(safeArea.x, safeArea.y, safeArea.width, defaultHeight), safeArea)
+    /** Full-width strip at the top of [area] (right below the front camera, for the default area). */
+    fun defaultRect(area: WindowRect, defaultHeight: Float): WindowRect =
+        fit(WindowRect(area.x, area.y, area.width, defaultHeight), area)
 
-    /** Shrinks the window to the safe area if needed, then moves it fully inside. */
-    fun fit(rect: WindowRect, safeArea: WindowRect): WindowRect {
-        val width = rect.width.coerceIn(minOf(minWidth, safeArea.width), safeArea.width)
-        val height = rect.height.coerceIn(minOf(minHeight, safeArea.height), safeArea.height)
+    /** Shrinks the window to [area] if needed, then moves it fully inside. */
+    fun fit(rect: WindowRect, area: WindowRect): WindowRect {
+        val width = rect.width.coerceIn(minOf(minWidth, area.width), area.width)
+        val height = rect.height.coerceIn(minOf(minHeight, area.height), area.height)
         return WindowRect(
-            x = rect.x.coerceIn(safeArea.x, safeArea.right - width),
-            y = rect.y.coerceIn(safeArea.y, safeArea.bottom - height),
+            x = rect.x.coerceIn(area.x, area.right - width),
+            y = rect.y.coerceIn(area.y, area.bottom - height),
             width = width,
             height = height,
         )
     }
 
-    /** Moves by the finger delta, stopping at the edges of the safe area. */
-    fun move(rect: WindowRect, dx: Float, dy: Float, safeArea: WindowRect): WindowRect =
-        fit(rect.copy(x = rect.x + dx, y = rect.y + dy), safeArea)
+    /** Moves by the finger delta, stopping at the edges of [area]. */
+    fun move(rect: WindowRect, dx: Float, dy: Float, area: WindowRect): WindowRect =
+        fit(rect.copy(x = rect.x + dx, y = rect.y + dy), area)
 
     /**
      * Resizes keeping the top edge and the horizontal center in place: the width grows or shrinks on both
      * sides (so a window centered under the camera stays centered), the height towards the bottom.
      */
-    fun resizeCentered(rect: WindowRect, dWidth: Float, dHeight: Float, safeArea: WindowRect): WindowRect {
+    fun resizeCentered(rect: WindowRect, dWidth: Float, dHeight: Float, area: WindowRect): WindowRect {
         val centerX = rect.x + rect.width / 2
-        val maxWidth = 2 * minOf(centerX - safeArea.x, safeArea.right - centerX)
-        val maxHeight = safeArea.bottom - rect.y
+        val maxWidth = 2 * minOf(centerX - area.x, area.right - centerX)
+        val maxHeight = area.bottom - rect.y
         val width = (rect.width + dWidth).coerceIn(minOf(minWidth, maxWidth), maxWidth)
         return WindowRect(
             x = centerX - width / 2,
