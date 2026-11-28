@@ -10,6 +10,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.floatingteleprompter.ui.fullscreen.FullScreenTeleprompterScreen
 import com.floatingteleprompter.ui.onboarding.OnboardingScreen
 import com.floatingteleprompter.ui.scripts.ScriptEditorScreen
 import com.floatingteleprompter.ui.scripts.ScriptListScreen
@@ -30,6 +31,9 @@ data class EditScriptDestination(val scriptId: Long)
 
 @Serializable
 data object SettingsDestination
+
+@Serializable
+data class FullScreenTeleprompterDestination(val scriptId: Long)
 
 /**
  * @param startWithOnboarding true when a required permission is missing at launch; the onboarding then
@@ -79,6 +83,12 @@ fun AppNavHost(
         }
         composable<SettingsDestination> { entry ->
             SettingsScreen(onBack = { navController.popBackStackFrom(entry) })
+        }
+        composable<FullScreenTeleprompterDestination> { entry ->
+            FullScreenTeleprompterScreen(
+                scriptId = entry.toRoute<FullScreenTeleprompterDestination>().scriptId,
+                onClose = { navController.popBackStackFrom(entry) },
+            )
         }
     }
 
